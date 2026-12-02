@@ -23,7 +23,7 @@ pipeline {
           export DEPLOY=1
 
           # Load RVM
-          rvm use 4.0.9@stacks --create
+          rvm use 4.0.10@stacks --create
           gem install bundler
 
           bundle config set without 'production'
@@ -68,7 +68,7 @@ pipeline {
           export DEPLOY=1
 
           # Load RVM
-          rvm use 4.0.9@stacks --create
+          rvm use 4.0.10@stacks --create
           gem install bundler
 
           bundle config set without 'production'
@@ -114,7 +114,7 @@ pipeline {
           export REVISION=$TAG_NAME
 
           # Load RVM
-          rvm use 4.0.9@stacks --create
+          rvm use 4.0.10@stacks --create
           gem install bundler
 
           bundle config set without 'production'
