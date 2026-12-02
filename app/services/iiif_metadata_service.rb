@@ -47,25 +47,27 @@ class IiifMetadataService
 
   # @return [String] the IIIF info response
   def retrieve
-    with_retries max_tries: 3, rescue: [HTTP::ConnectionError, HTTP::TimeoutError] do
-      handle_response(
-        HTTP.timeout(connect: 15, read_timeout: 5.minutes)
-            .headers(user_agent: "#{HTTP::Request::USER_AGENT} (#{Settings.user_agent})")
-            .get(@url)
-      )
+    handle_response(connection.get(@url))
+  end
+
+  def connection
+    Faraday.new({ headers: { user_agent: Settings.user_agent },
+                  request: { open_timeout: 15, read_timeout: 5.minutes.to_i } }) do |conn|
+      conn.request :retry, max: 2, interval: 0.5, interval_randomness: 0.5, backoff_factor: 2, max_interval: 1,
+                           exceptions: [Faraday::ConnectionFailed, Faraday::TimeoutError]
     end
   end
 
-  def handle_response(conn)
-    case conn.code
+  def handle_response(response)
+    case response.status
     when 200
-      conn.body
+      response.body
     when 503
       raise Stacks::ImageServerUnavailable, "Unable to reach image server (503 Service Unavailable) for #{@url}."
     when 502
       raise Stacks::ImageServerBadGateway, "Unable to reach image server (502 Bad Gateway) for #{@url}."
     else
-      raise Stacks::RetrieveMetadataError, "There was a problem fetching #{@url}. Server returned #{conn.code}"
+      raise Stacks::RetrieveMetadataError, "There was a problem fetching #{@url}. Server returned #{response.status}"
     end
   end
 

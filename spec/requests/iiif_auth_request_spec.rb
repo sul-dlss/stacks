@@ -22,13 +22,11 @@ RSpec.describe "Authentication for IIIF requests" do
   let(:cocina) { Cocina.new(public_json) }
   let(:stacks_file) { StacksFile.new(file_name:, cocina:) }
   let(:current_image) { StacksImage.new(stacks_file:, transformation:) }
-  let(:http_client) { instance_double(HTTP::Client) }
 
   describe "#show" do
     before do
       stub_new_instances(Projection, valid?: true)
-      allow(HTTP).to receive_message_chain(:timeout, :headers).and_return(http_client)
-      allow(http_client).to receive(:get).and_return(instance_double(HTTP::Response, status: 200, body: StringIO.new))
+      stub_request(:get, /.*/).to_return(status: 200, body: '')
       stub_new_instances(IiifController, current_user:, current_image:)
       allow(current_image).to receive(:api_version).and_return(2)
     end
