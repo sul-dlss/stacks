@@ -9,7 +9,7 @@
 #   docker run -d -p 3000:3000 -e SECRET_KEY_BASE=<secret> --name stacks stacks
 
 # Keep this in sync with the Ruby version used by CI and Gemfile.lock.
-ARG RUBY_VERSION=4.0.2
+ARG RUBY_VERSION=4.0.9
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 
 # Rails app lives here
