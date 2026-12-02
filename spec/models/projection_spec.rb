@@ -138,7 +138,7 @@ RSpec.describe Projection do
       before do
         allow(HTTP).to receive_message_chain(:timeout, :headers)
           .and_return(http_client)
-        allow(http_client).to receive(:get).and_return(double(body: nil))
+        allow(http_client).to receive(:get).and_return(instance_double(HTTP::Response, body: nil))
       end
 
       let(:image) { RestrictedImage.new(stacks_file: StacksFile.new(file_name:, cocina:)) }

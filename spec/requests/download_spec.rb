@@ -6,7 +6,7 @@ RSpec.describe 'Downloading an object' do
   let(:connection) { instance_double(Faraday::Connection) }
 
   before do
-    allow_any_instance_of(StacksFile).to receive(:s3_key).and_return('bb/000/cr/7262/bb000cr7262/content/8ff299eda08d7c506273840d52a03bf3')
+    stub_new_instances(StacksFile, s3_key: 'bb/000/cr/7262/bb000cr7262/content/8ff299eda08d7c506273840d52a03bf3')
   end
 
   context 'when not logged in' do
@@ -225,7 +225,7 @@ RSpec.describe 'Downloading an object' do
     let(:user) { User.new(webauth_user: true, ldap_groups: %w[stanford:stanford]) }
 
     before do
-      allow_any_instance_of(ObjectController).to receive(:current_user).and_return(user)
+      stub_new_instances(ObjectController, current_user: user)
     end
 
     context "with a stanford access file" do

@@ -11,7 +11,8 @@ RSpec.describe 'Application and dependency monitoring' do
 
   context 'when checking all dependencies' do
     before do
-      allow_any_instance_of(OkComputer::HttpCheck).to receive(:check).and_return(true) # rubocop:disable RSpec/AnyInstance
+      stub_request(:get, "#{Settings.purl.url}status/default.json")
+      stub_request(:get, Settings.imageserver.base_uri.delete_suffix('/'))
     end
 
     it 'checks if required dependencies are ok and also shows non-crucial dependencies' do
@@ -23,7 +24,8 @@ RSpec.describe 'Application and dependency monitoring' do
 
   context 'when checking the image server' do
     before do
-      allow_any_instance_of(OkComputer::HttpCheck).to receive(:check).and_return(true) # rubocop:disable RSpec/AnyInstance
+      stub_request(:get, "#{Settings.purl.url}status/default.json")
+      stub_request(:get, Settings.imageserver.base_uri.delete_suffix('/'))
     end
 
     it 'checks the image server status' do

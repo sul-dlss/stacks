@@ -9,10 +9,10 @@ RSpec.describe IiifInfoService do
     end
 
     let(:context) do
-      double('routing context',
-             iiif_auth_api_url: 'http://foo/auth/api',
-             iiif_token_api_url: 'http://foo/token/api',
-             logout_url: 'http://foo/logout')
+      instance_double(IiifController,
+                      iiif_auth_api_url: 'http://foo/auth/api',
+                      iiif_token_api_url: 'http://foo/token/api',
+                      logout_url: 'http://foo/logout')
     end
     let(:downloadable_anonymously) { true }
     let(:image) { StacksImage.new(stacks_file:) }

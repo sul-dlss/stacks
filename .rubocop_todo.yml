@@ -21,18 +21,6 @@ Metrics/CyclomaticComplexity:
 Metrics/MethodLength:
   Max: 24
 
-# Offense count: 19
-RSpec/AnyInstance:
-  Exclude:
-    - 'spec/features/iiif_spec.rb'
-    - 'spec/features/status_spec.rb'
-    - 'spec/requests/download_spec.rb'
-    - 'spec/requests/file_auth_request_spec.rb'
-    - 'spec/requests/iiif/auth/v1/tokens_spec.rb'
-    - 'spec/requests/iiif/auth/v2/tokens_spec.rb'
-    - 'spec/requests/iiif_auth_request_spec.rb'
-    - 'spec/requests/iiif_spec.rb'
-
 # Offense count: 46
 # Configuration parameters: Prefixes, AllowedPatterns.
 # Prefixes: when, with, without
@@ -80,13 +68,6 @@ RSpec/NestedGroups:
 RSpec/RepeatedDescription:
   Exclude:
     - 'spec/routing/legacy_image_api_spec.rb'
-
-# Offense count: 2
-# Configuration parameters: IgnoreNameless, IgnoreSymbolicNames.
-RSpec/VerifiedDoubles:
-  Exclude:
-    - 'spec/models/projection_spec.rb'
-    - 'spec/services/iiif_info_service_spec.rb'
 
 # Offense count: 1
 Rails/I18nLocaleTexts:
