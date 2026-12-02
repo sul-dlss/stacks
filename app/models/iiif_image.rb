@@ -18,7 +18,7 @@ class IiifImage
   delegate :valid?, to: :image_uri
 
   # Get the image data from the remote server
-  # @return [IO]
+  # @return [StreamingResponse]
   def response
     @response ||= retrieve
   end
@@ -45,12 +45,18 @@ class IiifImage
   end
 
   def retrieve
-    with_retries max_tries: 3, rescue: [HTTP::ConnectionError] do
-      benchmark "Fetch #{image_url}" do
-        HTTP.timeout(connect: 15, read_timeout: 5.minutes)
-            .headers(user_agent: "#{HTTP::Request::USER_AGENT} (#{Settings.user_agent})")
-            .get(image_url)
-      end
+    benchmark "Fetch #{image_url}" do
+      StreamingResponse.new(connection, image_url).tap(&:status)
+    end
+  end
+
+  def connection
+    Faraday.new({ headers: { user_agent: Settings.user_agent },
+                  request: { open_timeout: 15, read_timeout: 5.minutes.to_i } }) do |conn|
+      # Only retry if none of the body has been streamed to the client yet
+      conn.request :retry, max: 2, interval: 0.5, interval_randomness: 0.5, backoff_factor: 2, max_interval: 1,
+                           exceptions: [Faraday::ConnectionFailed], methods: [],
+                           retry_if: ->(env, _exception) { !env.request.context[:streaming_response].streaming? }
     end
   end
 

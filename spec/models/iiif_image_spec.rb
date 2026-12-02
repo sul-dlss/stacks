@@ -31,17 +31,16 @@ RSpec.describe IiifImage do
   end
 
   describe '#response' do
-    let(:http_client) { instance_double(HTTP::Client, get: instance_double(HTTP::Response)) }
     let(:transformation) { IIIF::Image::OptionDecoder.decode(ActiveSupport::HashWithIndifferentAccess.new(size: 'full', region: 'full')) }
 
     before do
-      allow(HTTP).to receive_message_chain(:timeout, :headers).and_return(http_client)
+      stub_request(:get, /.*/).to_return(status: 200, body: 'image data')
       instance.response
     end
 
     context 'with a IIIF Image API 2 server' do
       it 'requests the full size' do
-        expect(http_client).to have_received(:get).with(%r{/full/full/0/default.jpg$})
+        expect(WebMock).to have_requested(:get, %r{/full/full/0/default.jpg$})
       end
     end
 
@@ -50,8 +49,33 @@ RSpec.describe IiifImage do
       let(:instance) { described_class.new(stacks_file:, base_uri:, transformation:, api_version: 3) }
 
       it 'requests the max size, because v3 removed "full"' do
-        expect(http_client).to have_received(:get).with(%r{^https://imageserver.example.com/v3/.+/full/max/0/default.jpg$})
+        expect(WebMock).to have_requested(:get, %r{^https://imageserver.example.com/v3/.+/full/max/0/default.jpg$})
       end
+    end
+  end
+
+  describe 'fetching the image' do
+    let(:url) { %r{/full/full/0/default.jpg$} }
+
+    it 'streams the status and body from the image server' do
+      stub_request(:get, url).to_return(status: 200, body: 'image data')
+
+      expect(instance.response.status).to eq 200
+      expect(instance.response.body.to_a.join).to eq 'image data'
+    end
+
+    it 'retries when the connection fails' do
+      stub_request(:get, url).to_raise(Errno::ECONNREFUSED).then.to_return(status: 200, body: 'image data')
+
+      expect(instance.response.body.to_a.join).to eq 'image data'
+      expect(WebMock).to have_requested(:get, url).twice
+    end
+
+    it 'gives up after 3 tries' do
+      stub_request(:get, url).to_raise(Errno::ECONNREFUSED)
+
+      expect { instance.response }.to raise_error Faraday::ConnectionFailed
+      expect(WebMock).to have_requested(:get, url).times(3)
     end
   end
 end

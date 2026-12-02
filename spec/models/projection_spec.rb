@@ -6,7 +6,6 @@ RSpec.describe Projection do
   let(:image) { StacksImage.new(stacks_file: instance_double(StacksFile)) }
   let(:instance) { described_class.new(image, transformation) }
   let(:transformation) { IIIF::Image::OptionDecoder.decode(options) }
-  let(:http_client) { instance_double(HTTP::Client) }
 
   before do
     allow(image).to receive_messages(image_width: 800, image_height: 600, api_version: 2)
@@ -106,9 +105,7 @@ RSpec.describe Projection do
       subject(:projection) { described_class.new(image, transformation) }
 
       before do
-        allow(HTTP).to receive_message_chain(:timeout, :headers)
-          .and_return(http_client)
-        allow(http_client).to receive(:get).and_return(instance_double(HTTP::Response, body: nil))
+        stub_request(:get, /.*/).to_return(status: 200, body: '')
       end
 
       let(:image) { StacksImage.new(stacks_file: StacksFile.new(file_name:, cocina:)) }
@@ -118,7 +115,7 @@ RSpec.describe Projection do
 
         it 'allows the user to see the full-resolution image' do
           projection.response
-          expect(http_client).to have_received(:get).with(%r{/full/max/0/default.jpg})
+          expect(WebMock).to have_requested(:get, %r{/full/max/0/default.jpg})
         end
       end
 
@@ -127,7 +124,7 @@ RSpec.describe Projection do
 
         it 'returns original size when requested dimensions are larger' do
           projection.response
-          expect(http_client).to have_received(:get).with(%r{/full/!800,600/0/default.jpg})
+          expect(WebMock).to have_requested(:get, %r{/full/!800,600/0/default.jpg})
         end
       end
     end
@@ -136,9 +133,7 @@ RSpec.describe Projection do
       subject(:projection) { described_class.new(image, transformation) }
 
       before do
-        allow(HTTP).to receive_message_chain(:timeout, :headers)
-          .and_return(http_client)
-        allow(http_client).to receive(:get).and_return(instance_double(HTTP::Response, body: nil))
+        stub_request(:get, /.*/).to_return(status: 200, body: '')
       end
 
       let(:image) { RestrictedImage.new(stacks_file: StacksFile.new(file_name:, cocina:)) }
@@ -148,7 +143,7 @@ RSpec.describe Projection do
 
         it 'limits users to a thumbnail' do
           projection.response
-          expect(http_client).to have_received(:get).with(%r{/full/!400,400/0/default.jpg})
+          expect(WebMock).to have_requested(:get, %r{/full/!400,400/0/default.jpg})
         end
       end
 
@@ -157,7 +152,7 @@ RSpec.describe Projection do
 
         it 'limits users to a thumbnail' do
           projection.response
-          expect(http_client).to have_received(:get).with(%r{/full/!100,100/0/default.jpg})
+          expect(WebMock).to have_requested(:get, %r{/full/!100,100/0/default.jpg})
         end
       end
 
@@ -166,7 +161,7 @@ RSpec.describe Projection do
 
         it 'limits users to a thumbnail' do
           projection.response
-          expect(http_client).to have_received(:get).with(%r{/full/!400,400/0/default.jpg})
+          expect(WebMock).to have_requested(:get, %r{/full/!400,400/0/default.jpg})
         end
       end
 
@@ -175,7 +170,7 @@ RSpec.describe Projection do
 
         it 'limits users to a thumbnail' do
           projection.response
-          expect(http_client).to have_received(:get).with(%r{/square/100,100/0/default.jpg})
+          expect(WebMock).to have_requested(:get, %r{/square/100,100/0/default.jpg})
         end
       end
     end
