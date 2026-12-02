@@ -27,7 +27,7 @@ RSpec.describe 'Metrics tracking' do
 
     before do
       allow(StacksFile).to receive(:new).and_return(file)
-      allow_any_instance_of(ObjectController).to receive(:zip_kit_stream).and_return(nil) # rubocop:disable RSpec/AnyInstance
+      stub_new_instances(ObjectController, zip_kit_stream: nil)
     end
 
     it 'tracks downloads' do

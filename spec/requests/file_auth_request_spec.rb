@@ -31,13 +31,13 @@ RSpec.describe "Authentication for File requests" do
 
       context 'webauthed user' do
         it 'allows when user webauthed and authorized' do
-          allow_any_instance_of(FileController).to receive(:current_user).and_return(user_webauth_stanford_no_loc)
+          stub_new_instances(FileController, current_user: user_webauth_stanford_no_loc)
           get "/file/#{druid}/#{file_name}"
           expect(response).to have_http_status(:ok)
         end
 
         it 'blocks when user webauthed but NOT authorized' do
-          allow_any_instance_of(FileController).to receive(:current_user).and_return(user_webauth_no_stanford_no_loc)
+          stub_new_instances(FileController, current_user: user_webauth_no_stanford_no_loc)
           get "/file/#{druid}/#{file_name}"
           expect(response).to have_http_status(:forbidden)
         end
@@ -50,7 +50,7 @@ RSpec.describe "Authentication for File requests" do
       end
 
       it "prompts for webauth when user not webauthed" do
-        allow_any_instance_of(FileController).to receive(:current_user).and_return(user_no_loc_no_webauth)
+        stub_new_instances(FileController, current_user: user_no_loc_no_webauth)
         get "/file/#{druid}/#{file_name}"
         expect(response).to redirect_to(auth_file_url(id: druid, file_name:))
       end
@@ -64,13 +64,13 @@ RSpec.describe "Authentication for File requests" do
         end
 
         it 'allows when user in location' do
-          allow_any_instance_of(FileController).to receive(:current_user).and_return(user_loc_no_webauth)
+          stub_new_instances(FileController, current_user: user_loc_no_webauth)
           get "/file/#{druid}/#{file_name}"
           expect(response).to have_http_status(:ok)
         end
 
         it 'blocks when user not in location' do
-          allow_any_instance_of(FileController).to receive(:current_user).and_return(user_no_loc_no_webauth)
+          stub_new_instances(FileController, current_user: user_no_loc_no_webauth)
           get "/file/#{druid}/#{file_name}"
           expect(response).to have_http_status(:forbidden)
         end

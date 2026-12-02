@@ -120,7 +120,7 @@ RSpec.describe 'IIIF API' do
           end
 
           before do
-            allow_any_instance_of(IiifController).to receive(:current_user).and_return(user)
+            stub_new_instances(IiifController, current_user: user)
           end
 
           it 'uses the ok status code for the response' do

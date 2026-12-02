@@ -6,7 +6,7 @@ RSpec.describe 'IIIF auth v2 tokens' do
   let(:user) { User.new(anonymous_locatable_user: true) }
 
   before do
-    allow_any_instance_of(Iiif::Auth::V2::TokenController).to receive(:current_user).and_return(user)
+    stub_new_instances(Iiif::Auth::V2::TokenController, current_user: user)
   end
 
   describe '#create' do
