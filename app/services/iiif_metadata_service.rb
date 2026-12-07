@@ -21,11 +21,7 @@ class IiifMetadataService
   # @return [Hash] a data structure representing the IIIF info response
   def fetch(tile_size)
     json.deep_dup.tap do |updated|
-      if tile_size
-        tiledef = updated.fetch('tiles').first
-        tiledef['height'] = tile_size
-        tiledef['width'] = tile_size
-      end
+      resize_tiles(updated, tile_size) if tile_size
       add_full_size(updated)
     end
   end
@@ -81,6 +77,22 @@ class IiifMetadataService
     rescue JSON::ParserError => e
       raise Stacks::UnexpectedMetadataResponseError, "There was a problem fetching #{@url}. #{e}: #{retrieved_json}"
     end
+  end
+
+  # Some image servers (e.g. Persimmon) omit the optional 'tiles' field for images smaller than their tile size.
+  # Restricted users can only see the full resolution through small tiles, so advertise them anyway.
+  def resize_tiles(info, tile_size)
+    tiles = info.fetch('tiles') { info['tiles'] = [{ 'scaleFactors' => scale_factors(info, tile_size) }] }
+    tiles.first['height'] = tile_size
+    tiles.first['width'] = tile_size
+  end
+
+  # @return [Array<Integer>] powers of two, until a single tile covers the whole image
+  def scale_factors(info, tile_size)
+    longest_side = [info.fetch('width'), info.fetch('height')].max
+    factors = [1]
+    factors << (factors.last * 2) while longest_side > tile_size * factors.last
+    factors
   end
 
   # Add a full size for parity with our Djatoka implementation,
