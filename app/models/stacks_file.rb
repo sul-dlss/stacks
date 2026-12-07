@@ -100,7 +100,7 @@ class StacksFile
   end
 
   delegate :rights, :restricted_by_location?, :stanford_restricted?, :embargoed?,
-           :embargo_release_date, :location, :no_download?, :world_viewable?, to: :stacks_rights
+           :embargo_release_date, :location, :location_label, :no_download?, :world_viewable?, to: :stacks_rights
 
   def streamable?
     accepted_formats = [".mov", ".mp4", ".mpeg", ".m4a", ".mp3"]
