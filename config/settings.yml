@@ -49,8 +49,9 @@ user:
       art: "Art Library"
       hoover: "Hoover Library"
       m&m: "Media & Microtext"
-    spec:
-      - an.ip.address
+  # YAML file mapping each location code to the IP addresses in that location.
+  # Managed by Puppet on deployed servers.
+  locations_file: ~
 
 cors:
   allow_origin_url: "https://embed.stanford.edu"

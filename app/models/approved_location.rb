@@ -24,6 +24,6 @@ class ApprovedLocation
   end
 
   def location_configuration
-    Settings.user.locations.to_h
+    Rails.application.config.x.approved_locations
   end
 end

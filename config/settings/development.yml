@@ -1,0 +1,2 @@
+user:
+  locations_file: config/approved_locations.example.yml

@@ -8,6 +8,7 @@ services:
       RAILS_LOG_TO_STDOUT: "true"
       REMOTE_USER: blalbrit@stanford.edu
       SETTINGS__CORS__ALLOW_ORIGIN_URL: "http://localhost:3000"
+      SETTINGS__USER__LOCATIONS_FILE: config/approved_locations.example.yml
     tty: true
 
   rustfs_server:
