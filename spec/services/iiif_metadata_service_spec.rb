@@ -47,6 +47,18 @@ RSpec.describe IiifMetadataService do
       end
     end
 
+    context 'when the image server omits the optional tiles field' do
+      let(:body) { JSON.parse(super()).except('tiles').to_json }
+
+      it 'adds tiles of the requested size covering the image' do
+        expect(service.fetch(256).fetch('tiles')).to eq [{ 'width' => 256, 'height' => 256, 'scaleFactors' => [1, 2, 4, 8, 16] }]
+      end
+
+      it 'does not add tiles when no tile size is requested' do
+        expect(service.fetch(nil)).not_to have_key 'tiles'
+      end
+    end
+
     describe '#image_width' do
       subject { service.image_width }
 
