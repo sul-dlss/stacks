@@ -12,7 +12,7 @@ class StacksMediaStream
   delegate :id, :file_name, :stacks_rights, :not_proxied?, to: :stacks_file
 
   delegate :rights, :restricted_by_location?, :stanford_restricted?, :embargoed?,
-           :embargo_release_date, :location, :world_viewable?, :no_download?, to: :stacks_rights
+           :embargo_release_date, :location, :location_label, :world_viewable?, :no_download?, to: :stacks_rights
 
   def streaming_url
     WowzaSecureToken.new(file_path: stacks_file.wowza_identifier).streaming_url

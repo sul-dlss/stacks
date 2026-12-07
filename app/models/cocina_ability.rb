@@ -44,38 +44,17 @@ class CocinaAbility
     downloadable_models = [StacksFile, StacksImage]
     access_models = downloadable_models + [StacksMediaStream]
 
+    viewer = CocinaDisplay::Viewer.new(stanford: user.stanford?, locations: user.locations)
+
     can :download, downloadable_models do |f|
-      f.rights.download == 'world'
+      f.rights.downloadable_by?(viewer)
     end
 
     can [:access], access_models do |f|
-      f.world_viewable? && (!f.not_proxied? || !f.no_download?)
-    end
+      # Viewers for these types fetch the file directly, so a world-viewable file is only accessible if it's downloadable.
+      next false if f.world_viewable? && f.not_proxied? && f.no_download?
 
-    if user.stanford?
-      can :download, downloadable_models do |f|
-        f.rights.download == 'stanford'
-      end
-
-      can [:access], access_models do |f|
-        f.rights.view == 'stanford'
-      end
-    end
-
-    if user.locations.present?
-      can :download, downloadable_models do |f|
-        next unless f.rights.download == 'location-based'
-
-        user.locations.include?(f.rights.location)
-      end
-
-      can [:access], access_models do |f|
-        user.locations.any? do |_location|
-          next unless f.rights.view == 'location-based'
-
-          user.locations.include?(f.rights.location)
-        end
-      end
+      f.rights.viewable_by?(viewer)
     end
 
     can :download, StacksFile if user.download_all?
