@@ -37,9 +37,9 @@ class MediaAuthenticationJson
       result[:service] = login_service
     end
 
-    def add_location_restricted!(location)
+    def add_location_restricted!(location, label)
       add_status(:location_restricted)
-      result[:location] = { code: location, label: Settings.user.locations.labels.send(location) }
+      result[:location] = { code: location, label: }
     end
 
     def add_embargo!(embargo_release_date)
@@ -64,7 +64,7 @@ class MediaAuthenticationJson
   def build_response
     DenyResponse.new(auth_url).tap do |response|
       response.add_stanford_restricted! if stanford_grants_access?
-      response.add_location_restricted!(media.location) if location_grants_access?
+      response.add_location_restricted!(media.location, media.location_label) if location_grants_access?
       response.add_embargo!(media.embargo_release_date) if embargoed?
     end
   end

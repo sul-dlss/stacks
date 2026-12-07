@@ -11,7 +11,8 @@ RSpec.describe MediaAuthenticationJson do
       restricted_by_location?: false,
       stanford_restricted?: false,
       embargoed?: false,
-      location: 'm&m'
+      location: 'm&m',
+      location_label: 'Media & Microtext'
     )
   end
   let(:ability) { CocinaAbility.new(user) }
