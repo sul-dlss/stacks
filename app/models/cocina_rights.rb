@@ -14,10 +14,6 @@ class CocinaRights
     @file_rights['view']
   end
 
-  def controlled_digital_lending?
-    @file_rights['controlledDigitalLending']
-  end
-
   def location
     @file_rights['location']
   end
