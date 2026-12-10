@@ -13,3 +13,6 @@ bad_metadata.j2k
 out.zip
 *.tif
 !.keep
+
+# Kubernetes deployment files
+k8s

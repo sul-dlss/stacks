@@ -1,0 +1,100 @@
+# The Rails cache (cocina and IIIF metadata, for minutes at a time), shared by
+# every web pod. Nothing is persisted: a restart empties the cache.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "stacks.redisName" . }}
+  labels:
+    {{- include "stacks.redisLabels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "stacks.redisSelectorLabels" . | nindent 6 }}
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        {{- include "stacks.redisSelectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The redis user in the image.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          args:
+            - --save
+            - ""
+            - --appendonly
+            - "no"
+            - --maxmemory
+            - {{ .Values.redis.maxmemory | quote }}
+            - --maxmemory-policy
+            - allkeys-lru
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.redis.resources | nindent 12 }}
+          securityContext:
+            {{- include "stacks.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir:
+            sizeLimit: 10Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "stacks.redisName" . }}
+  labels:
+    {{- include "stacks.redisLabels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "stacks.redisSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+# Redis has no password, so only the web pods may connect to it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "stacks.redisName" . }}
+  labels:
+    {{- include "stacks.redisLabels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "stacks.redisSelectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "stacks.selectorLabels" . | nindent 14 }}
+      ports:
+        - port: redis

@@ -1,0 +1,11 @@
+{{- include "stacks.checkValues" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "stacks.fullname" . }}
+  labels:
+    {{- include "stacks.labels" . | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.env }}
+  {{ $key }}: {{ $value | toString | quote }}
+  {{- end }}
