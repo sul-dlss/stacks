@@ -1,0 +1,4 @@
+# Maps each location code to the IP addresses in that location.
+# Deployed servers use a file managed by Puppet (see Settings.user.locations_file).
+spec:
+  - an.ip.address

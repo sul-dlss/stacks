@@ -1,12 +1,5 @@
 user:
-  locations:
-    location1:
-      - ip.address1
-      - ip.address2
-    location2:
-      - ip.address1
-      - ip.address3
-      - ip.address4
+  locations_file: spec/fixtures/approved_locations.yml
 
 features:
   metrics: true

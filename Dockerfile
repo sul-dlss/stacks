@@ -51,7 +51,7 @@ COPY . .
 RUN bundle exec bootsnap precompile -j 1 app/ lib/
 
 # Precompile assets without requiring a production secret at build time
-RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
+RUN SECRET_KEY_BASE_DUMMY=1 SETTINGS__USER__LOCATIONS_FILE=config/approved_locations.example.yml ./bin/rails assets:precompile
 
 # Final stage for the app image
 FROM base
