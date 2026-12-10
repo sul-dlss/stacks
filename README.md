@@ -80,3 +80,7 @@ The specs can be run without RuboCop enforcement
 The RuboCop style enforcement can be run without running the tests
 
     $ rake rubocop
+
+## Deploying
+
+Capistrano deploys to the stage, UAT and production VMs (see `config/deploy/`). The CI workflow also publishes an image to `ghcr.io/sul-dlss/stacks` for each commit on `main`, which ArgoCD deploys to Kubernetes once its SHA is pinned in `k8s/values/<environment>.yaml`. See [k8s/README.md](k8s/README.md).

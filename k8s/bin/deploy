@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Pins an image in values/<environment>.yaml. ArgoCD deploys it once the
+# change is pushed to main.
+set -euo pipefail
+source "$(dirname "$0")/_common"
+if [[ $# -ne 2 || ! "$2" =~ ^[0-9a-f]{40}$ ]]; then
+  printf 'Usage: k8s/bin/deploy <environment> <40-character commit SHA>\nEnvironments: %s\n' "$(environments | paste -sd ' ' -)" >&2
+  exit 1
+fi
+use_environment "$1"
+tag="sha-$2"
+# Refuse tags CI never published, which would leave pods in ImagePullBackOff.
+token="$(curl -fsS 'https://ghcr.io/token?scope=repository:sul-dlss/stacks:pull' |
+  sed -E 's/.*"token":"([^"]+)".*/\1/')"
+if ! curl -fsS -o /dev/null -H "Authorization: Bearer $token" \
+  -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+  "https://ghcr.io/v2/sul-dlss/stacks/manifests/$tag"; then
+  echo "ghcr.io/sul-dlss/stacks:$tag doesn't exist; has the CI workflow finished for that commit?" >&2
+  exit 1
+fi
+tag_line='^  tag: "sha-[0-9a-f]{40}"$'
+if ! grep -qE "$tag_line" "$values_file"; then
+  echo "No image.tag line to update in $values_file" >&2
+  exit 1
+fi
+sed -i.bak -E "s/$tag_line/  tag: \"$tag\"/" "$values_file"
+rm -f "$values_file.bak"
+git -C "$k8s_dir" --no-pager diff -- "$values_file"
+printf '\nCommit and push to main; ArgoCD syncs it:\n  git commit -am "Deploy %s to %s" && git push\n' "${2:0:7}" "$environment"

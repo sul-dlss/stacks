@@ -79,4 +79,35 @@ RSpec.describe WebauthController do
       expect(subject).to redirect_to iiif_url(params)
     end
   end
+
+  describe '#login' do
+    context 'when the gateway logged the user in' do
+      before do
+        request.env.delete('REMOTE_USER')
+        request.env.delete('eduPersonEntitlement')
+        request.headers['X-Auth-User'] = 'gateway-user@stanford.edu'
+        request.headers['X-Auth-Entitlements'] = 'stanford:stanford,lane:proxy-access'
+      end
+
+      it 'stores user information from the gateway headers in the session' do
+        get :login
+        expect(response).to be_successful
+        expect(session.to_h).to include 'remote_user' => 'gateway-user@stanford.edu',
+                                        'workgroups' => 'stanford:stanford;lane:proxy-access'
+      end
+    end
+
+    context 'when nothing in front of Rails logged the user in' do
+      before do
+        request.env.delete('REMOTE_USER')
+        request.env.delete('eduPersonEntitlement')
+      end
+
+      it 'is unavailable' do
+        get :login
+        expect(response).to have_http_status(:service_unavailable)
+        expect(session[:remote_user]).to be_nil
+      end
+    end
+  end
 end

@@ -1,0 +1,88 @@
+image:
+  repository: ghcr.io/sul-dlss/stacks
+  # Required: sha-<40-character commit SHA>. The CI workflow publishes an image
+  # with that tag for each commit on main.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Secret with the credentials in stacks.secretKeys (_helpers.tpl). The chart
+# does not create it; bin/create-secrets does.
+secretName: stacks
+# Secret with approved_locations.yml, the IP addresses of each rights location.
+# The chart does not create it; bin/create-secrets copies it from Puppet.
+locationsSecretName: stacks-locations
+
+# Non-secret settings, passed to the app as a ConfigMap. Never put credentials
+# here. The chart sets REDIS_URL, SETTINGS__USER__LOCATIONS_FILE and HOME itself.
+env: {}
+  # HONEYBADGER_ENV: test
+  # SETTINGS__IMAGESERVER__BASE_URI: https://imageserver.example.edu/v3/
+
+replicaCount: 2
+
+service:
+  port: 80
+
+# Routing through the cluster's shared Envoy Gateway: a ListenerSet for the
+# hostnames and an HTTPRoute to the Service. Ops must also point each hostname
+# at the cluster in NetDB and on the F5.
+route:
+  enabled: false
+  hostnames: []
+  # selfsigned is enough while the F5 terminates TLS.
+  clusterIssuer: selfsigned
+  gateway:
+    name: default
+    namespace: envoy-gateway-system
+  # Envoy's default is 15s. 0s turns the limit off, since file, zip and media
+  # downloads can stream for as long as the client takes. Envoy still closes
+  # streams that sit idle.
+  requestTimeout: 0s
+
+# Login through the Envoy Gateway's OIDC filter, on the paths Apache protected
+# with Shibboleth. While this is disabled, those paths answer 503 and nobody
+# can log in. Requires route.enabled.
+oidc:
+  enabled: false
+  issuer: https://login.stanford.edu
+  # From https://login.stanford.edu/.well-known/openid-configuration
+  jwksURI: https://login.stanford.edu/idp/profile/oidc/keyset
+  # The client ID Ops registers for this environment. Not a secret; the JWT
+  # provider checks ID tokens were issued to it.
+  clientID: ""
+  # Secret with the client secret under the key client-secret. The chart does
+  # not create it; bin/create-secrets does.
+  clientSecretName: stacks-oidc
+  # Keep in sync with user.stanford_groups in config/settings.yml.
+  allowedEntitlements:
+    - stanford:stanford
+    - stanford:academic
+    - stanford:administrative
+    - organization:sumc
+    - sulair:proxy-access
+    - lane:proxy-access
+
+# Puma runs RAILS_MAX_THREADS (default 3) threads in one process. Each file
+# download holds a thread for as long as it streams.
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+# Time a stopping pod keeps for in-flight requests after SIGTERM. A download
+# still streaming after this is cut off.
+terminationGracePeriodSeconds: 60
+# Delay before SIGTERM so endpoints stop routing to the pod first.
+preStopSleepSeconds: 5
+
+redis:
+  image: docker.io/library/redis:7.4.1-alpine
+  maxmemory: 200mb
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 256Mi

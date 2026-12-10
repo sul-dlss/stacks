@@ -1,8 +1,16 @@
 # frozen_string_literal: true
 
 ##
-# Authentication endpoint, protected in production by a webauth prompt
+# Authentication endpoints. Every action except logout requires a login in front of Rails:
+# - On the VMs, Apache's mod_shib sets REMOTE_USER and eduPersonEntitlement in the Rack env.
+# - In Kubernetes, the gateway's OIDC filter sets USER_HEADER and ENTITLEMENTS_HEADER from the
+#   ID token on these routes only (see k8s/chart/templates/login-route.yaml), and strips both
+#   headers from every incoming request first, so a client can't supply them.
 class WebauthController < ApplicationController
+  USER_HEADER = 'X-Auth-User'
+  # The gateway joins the eduperson_entitlement claim's values with commas.
+  ENTITLEMENTS_HEADER = 'X-Auth-Entitlements'
+
   before_action do
     raise CanCan::AccessDenied, 'Unable to authenticate' unless current_user
   end
@@ -48,7 +56,21 @@ class WebauthController < ApplicationController
   private
 
   def write_auth_session_info
-    session[:remote_user] = request.env['REMOTE_USER']
-    session[:workgroups] = workgroups_from_env.join(';')
+    user, workgroups = shibboleth_login || gateway_login
+    # Nothing in front of Rails requires a login (e.g. oidc.enabled is false in Kubernetes).
+    return render plain: 'Login is not available.', status: :service_unavailable unless user
+
+    session[:remote_user] = user
+    session[:workgroups] = workgroups.join(';')
+  end
+
+  def shibboleth_login
+    [request.env['REMOTE_USER'], workgroups_from_env] if request.env['REMOTE_USER'].present?
+  end
+
+  def gateway_login
+    return if request.headers[USER_HEADER].blank?
+
+    [request.headers[USER_HEADER], request.headers.fetch(ENTITLEMENTS_HEADER, '').split(',')]
   end
 end
