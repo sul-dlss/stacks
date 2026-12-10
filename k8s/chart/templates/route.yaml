@@ -1,0 +1,89 @@
+{{- if .Values.route.enabled }}
+{{- if not .Values.route.hostnames }}
+{{- fail "route.hostnames is required when route.enabled is true" }}
+{{- end }}
+# Registers the hostnames with the shared Envoy Gateway. Ops must also point
+# each hostname at the cluster in NetDB and on the F5.
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: {{ include "stacks.fullname" . }}
+  labels:
+    {{- include "stacks.labels" . | nindent 4 }}
+  annotations:
+    # The F5 terminates TLS and presents the UIT certificate, so clients
+    # never see this one.
+    cert-manager.io/cluster-issuer: {{ .Values.route.clusterIssuer }}
+spec:
+  parentRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: {{ .Values.route.gateway.name }}
+    namespace: {{ .Values.route.gateway.namespace }}
+  listeners:
+    {{- range .Values.route.hostnames }}
+    - name: {{ . | replace "." "-" }}
+      hostname: {{ . }}
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: Same
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: {{ . }}-tls
+    {{- end }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "stacks.fullname" . }}
+  labels:
+    {{- include "stacks.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: {{ include "stacks.fullname" . }}
+  hostnames:
+    {{- toYaml .Values.route.hostnames | nindent 4 }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - kind: Service
+          name: {{ include "stacks.fullname" . }}
+          port: {{ .Values.service.port }}
+      timeouts:
+        request: {{ .Values.route.requestTimeout }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: {{ include "stacks.fullname" . }}
+  labels:
+    {{- include "stacks.labels" . | nindent 4 }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: {{ include "stacks.fullname" . }}
+  # IIIF identifiers encode the slash between druid and file name as %2F.
+  # Envoy's default, UnescapeAndRedirect, answers those with a 307 to the
+  # decoded path, which the routes don't match. (Apache had AllowEncodedSlashes NoDecode.)
+  path:
+    escapedSlashesAction: KeepUnchanged
+  headers:
+    # Only the gateway may send the login headers to the app. This runs before
+    # the OIDC and JWT filters, so it drops a client's copy on every path, and
+    # the login route's JWT filter then sets them from the ID token.
+    earlyRequestHeaders:
+      remove:
+        - {{ include "stacks.userHeader" . }}
+        - {{ include "stacks.entitlementsHeader" . }}
+{{- end }}

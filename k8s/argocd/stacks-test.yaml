@@ -1,0 +1,31 @@
+# ArgoCD Application for the stacks test environment. Apply it once (or have
+# Ops apply it); after that, ArgoCD syncs whatever is on main. Deploy by
+# committing a new image.tag to k8s/values/test.yaml with `k8s/bin/deploy test <sha>`.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: stacks-test
+  # The namespace ArgoCD itself runs in; confirm with Ops.
+  namespace: argocd
+spec:
+  # The ArgoCD project Ops creates for this environment.
+  project: stacks-test
+  source:
+    # HTTPS, since the repository is public and needs no credentials.
+    repoURL: https://github.com/sul-dlss/stacks.git
+    targetRevision: main
+    path: k8s/chart
+    helm:
+      releaseName: stacks
+      valueFiles:
+        - ../values/test.yaml
+  destination:
+    # The stanford-test cluster. kubernetes.default.svc is right only if this
+    # ArgoCD instance runs in stanford-test; otherwise use the cluster URL Ops gives.
+    server: https://kubernetes.default.svc
+    # Must be a destination the stacks-test project allows.
+    namespace: stacks-test
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

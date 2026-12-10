@@ -1,0 +1,127 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "stacks.fullname" . }}
+  labels:
+    {{- include "stacks.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "stacks.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        {{- include "stacks.selectorLabels" . | nindent 8 }}
+      annotations:
+        # Roll the pods when the settings change.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      # Matches the user the Dockerfile creates.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: {{ include "stacks.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # The image's default command runs Puma on port 3000.
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: {{ include "stacks.fullname" . }}
+          env:
+            - name: REDIS_URL
+              value: redis://{{ include "stacks.redisName" . }}:6379/0
+            - name: SETTINGS__USER__LOCATIONS_FILE
+              value: {{ include "stacks.locationsDir" . }}/approved_locations.yml
+            # The image's home directory is on the read-only root filesystem.
+            - name: HOME
+              value: /tmp
+            {{- range include "stacks.secretKeys" . | fromJsonArray }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.secretName }}
+                  key: {{ . }}
+            {{- end }}
+          # OkComputer's default check answers once Rails has booted. It doesn't
+          # contact S3, Redis or purl, so their outages show errors rather than
+          # taking every pod out of the Service.
+          startupProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "{{ .Values.preStopSleepSeconds }}"]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "stacks.containerSecurityContext" . | nindent 12 }}
+          # The writable paths Rails needs on an otherwise read-only filesystem.
+          volumeMounts:
+            - name: locations
+              mountPath: {{ include "stacks.locationsDir" . }}
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: pids
+              mountPath: /rails/tmp/pids
+            - name: sockets
+              mountPath: /rails/tmp/sockets
+      volumes:
+        - name: locations
+          secret:
+            secretName: {{ .Values.locationsSecretName }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 500Mi
+        - name: pids
+          emptyDir:
+            sizeLimit: 1Mi
+        - name: sockets
+          emptyDir:
+            sizeLimit: 1Mi
+      {{- if gt (int .Values.replicaCount) 1 }}
+      # Spread replicas across nodes when possible.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "stacks.selectorLabels" . | nindent 14 }}
+      {{- end }}

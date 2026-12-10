@@ -1,0 +1,32 @@
+# stacks-k8s-test.stanford.edu, in the stanford-test cluster. It talks to the
+# same services as stacks-stage, and shares its secrets.
+
+image:
+  # The commit to run. Change it with `k8s/bin/deploy test <sha>`, then commit
+  # and push to main; ArgoCD rolls it out.
+  tag: "sha-353728063c6400ce66607e53ea0713150222015a"
+
+env:
+  HONEYBADGER_ENV: k8s-test
+  NEW_RELIC_AGENT_ENABLED: "false"
+  RAILS_MAX_THREADS: "10"
+  SETTINGS__IMAGESERVER__BASE_URI: https://persimmon-stage.stanford.edu/v3/
+  SETTINGS__STREAM__URL: https://sul-streamengine-stage.stanford.edu/edge/_definst_
+  SETTINGS__PURL__URL: https://sul-purl-stage.stanford.edu/
+  SETTINGS__CORS__ALLOW_ORIGIN_URL: https://embed-stage.stanford.edu
+
+replicaCount: 2
+
+route:
+  enabled: true
+  hostnames:
+    - stacks-k8s-test.stanford.edu
+
+oidc:
+  # TODO: ask Ops for an OIDC client with the redirect URL
+  # https://stacks-k8s-test.stanford.edu/auth/oidc/callback whose ID token
+  # carries the email and eduperson_entitlement claims, with its secret in Vault
+  # at puppet/application/stacks/test/oidc. Then run `k8s/bin/create-secrets test`,
+  # set clientID, and enable.
+  enabled: false
+  clientID: ""
