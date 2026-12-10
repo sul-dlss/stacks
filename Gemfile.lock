@@ -427,7 +427,6 @@ DEPENDENCIES
   capistrano-bundler
   capistrano-passenger
   capistrano-rails
-  capistrano-shared_configs
   config
   debug
   dlss-capistrano
