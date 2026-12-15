@@ -11,14 +11,30 @@ RSpec.describe 'Downloading an object' do
 
   context 'when not logged in' do
     context "with an invalid druid" do
-      let(:druid) { 'foo' }
+      it 'returns a 404 Not Found without contacting purl' do
+        allow(Faraday).to receive(:new)
+        get '/object/foo'
+        expect(response).to have_http_status :not_found
+        expect(Faraday).not_to have_received(:new)
+      end
+    end
 
+    context "with trailing garbage after the druid" do
+      it 'returns a 404 Not Found without contacting purl' do
+        allow(Faraday).to receive(:new)
+        get '/object/cf162mm8787%22%7D'
+        expect(response).to have_http_status :not_found
+        expect(Faraday).not_to have_received(:new)
+      end
+    end
+
+    context "with a druid that purl does not know about" do
       it 'returns a 404 Not Found' do
-        allow(Faraday).to receive(:new).with(hash_including(url: 'https://purl.stanford.edu/foo.json')).and_return(connection)
+        allow(Faraday).to receive(:new).with(hash_including(url: 'https://purl.stanford.edu/zz999zz9999.json')).and_return(connection)
         allow(connection).to receive(:get).and_return(
           instance_double(Faraday::Response, status: 404, success?: false)
         )
-        get '/object/foo'
+        get '/object/zz999zz9999'
         expect(response).to have_http_status :not_found
       end
     end

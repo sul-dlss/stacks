@@ -1,10 +1,10 @@
 Rails.application.routes.draw do
   druid_regex = /([a-z]{2})(\d{3})([a-z]{2})(\d{4})/i
 
-  get '/object/:id' => 'object#show', as: :object
-  get '/object/:id/version/:version_id', to: 'object#show'
-
   constraints id: druid_regex do
+    get '/object/:id' => 'object#show', as: :object
+    get '/object/:id/version/:version_id', to: 'object#show'
+
     scope format: false do  # Tell rails not to separate out the filename suffixes
       scope '/v2' do # versionable files
         get '/file/:id/version/:version_id/*file_name', to: 'file#show', as: :versioned_file
