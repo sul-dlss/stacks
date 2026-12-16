@@ -60,9 +60,11 @@ spec:
       - eduperson_entitlement
     # Register this redirect URL with the provider.
     redirectURL: https://{{ $hostname }}/oauth2/callback
-    # A fixed name, so the JWT provider below can read the ID token from it.
-    cookieNames:
-      idToken: stacks-id-token
+    # Envoy encrypts the tokens in its cookies, so the JWT provider below can't
+    # read them there. The OIDC filter runs first and passes it the decrypted
+    # ID token in this header instead.
+    forwardIDToken:
+      header: {{ include "stacks.idTokenHeader" . }}
   jwt:
     providers:
       - name: login-stanford
@@ -72,8 +74,8 @@ spec:
         remoteJWKS:
           uri: {{ .Values.oidc.jwksURI | quote }}
         extractFrom:
-          cookies:
-            - stacks-id-token
+          headers:
+            - name: {{ include "stacks.idTokenHeader" . }}
         # WebauthController reads these. The ID token must carry both claims.
         claimToHeaders:
           - header: {{ include "stacks.userHeader" . }}

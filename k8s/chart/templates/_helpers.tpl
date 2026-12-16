@@ -42,6 +42,10 @@ X-Auth-User
 {{- define "stacks.entitlementsHeader" -}}
 X-Auth-Entitlements
 {{- end -}}
+{{/* Where the OIDC filter passes the decrypted ID token to the JWT filter. */}}
+{{- define "stacks.idTokenHeader" -}}
+X-Auth-ID-Token
+{{- end -}}
 
 {{/* The credentials the app reads from the Secret, by environment variable. */}}
 {{- define "stacks.secretKeys" -}}
