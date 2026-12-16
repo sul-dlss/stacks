@@ -1,12 +1,14 @@
-# stacks-k8s-test.stanford.edu, in the stanford-test cluster. It talks to the
+# sul-stacks-test.stanford.edu, in the stanford-test cluster. It talks to the
 # same services as stacks-stage, and shares its secrets.
 
 image:
   # The commit to run. Change it with `k8s/bin/deploy test <sha>`, then commit
   # and push to main; ArgoCD rolls it out.
-  tag: "sha-353728063c6400ce66607e53ea0713150222015a"
+  tag: "sha-99ab341746d957dc7423471958fdc2d96214cdf0"
 
 env:
+  # The Rails cache. stacks-stage uses db 0, purl-fetcher-stage 2 and requests 5.
+  REDIS_URL: redis://dlss-access-redis-stage.stanford.edu:6379/1
   HONEYBADGER_ENV: k8s-test
   NEW_RELIC_AGENT_ENABLED: "false"
   RAILS_MAX_THREADS: "10"
@@ -20,13 +22,12 @@ replicaCount: 2
 route:
   enabled: true
   hostnames:
-    - stacks-k8s-test.stanford.edu
+    - sul-stacks-test.stanford.edu
 
 oidc:
-  # TODO: ask Ops for an OIDC client with the redirect URL
-  # https://stacks-k8s-test.stanford.edu/auth/oidc/callback whose ID token
-  # carries the email and eduperson_entitlement claims, with its secret in Vault
-  # at puppet/application/stacks/test/oidc. Then run `k8s/bin/create-secrets test`,
+  # TODO: Ops registered a client with the redirect URL
+  # https://sul-stacks-test.stanford.edu/oauth2/callback, and stored it in Vault
+  # at puppet/application/stacks/test/oidc. Run `k8s/bin/create-secrets test`,
   # set clientID, and enable.
   enabled: false
   clientID: ""

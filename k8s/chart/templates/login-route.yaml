@@ -23,8 +23,8 @@ spec:
             type: Exact
             value: /auth/iiif
         - path:
-            type: PathPrefix
-            value: /auth/oidc/
+            type: Exact
+            value: /oauth2/callback
         - path:
             type: PathPrefix
             value: /file/auth/
@@ -59,7 +59,7 @@ spec:
       - email
       - eduperson_entitlement
     # Register this redirect URL with the provider.
-    redirectURL: https://{{ $hostname }}/auth/oidc/callback
+    redirectURL: https://{{ $hostname }}/oauth2/callback
     # A fixed name, so the JWT provider below can read the ID token from it.
     cookieNames:
       idToken: stacks-id-token

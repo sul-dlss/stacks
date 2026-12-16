@@ -13,7 +13,7 @@ secretName: stacks
 locationsSecretName: stacks-locations
 
 # Non-secret settings, passed to the app as a ConfigMap. Never put credentials
-# here. The chart sets REDIS_URL, SETTINGS__USER__LOCATIONS_FILE, HOME and
+# here. The chart sets SETTINGS__USER__LOCATIONS_FILE, HOME and
 # SETTINGS__AUTH__TRUST_GATEWAY_HEADERS itself.
 env: {}
   # HONEYBADGER_ENV: test
@@ -77,13 +77,3 @@ resources:
 terminationGracePeriodSeconds: 60
 # Delay before SIGTERM so endpoints stop routing to the pod first.
 preStopSleepSeconds: 5
-
-redis:
-  image: docker.io/library/redis:7.4.1-alpine
-  maxmemory: 200mb
-  resources:
-    requests:
-      cpu: 50m
-      memory: 256Mi
-    limits:
-      memory: 256Mi

@@ -12,12 +12,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/component: web
 {{- end -}}
 
-{{- define "stacks.redisSelectorLabels" -}}
-app.kubernetes.io/name: {{ .Chart.Name }}
-app.kubernetes.io/instance: {{ .Release.Name }}
-app.kubernetes.io/component: redis
-{{- end -}}
-
 {{- define "stacks.commonLabels" -}}
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 app.kubernetes.io/version: {{ .Values.image.tag | quote }}
@@ -27,15 +21,6 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- define "stacks.labels" -}}
 {{ include "stacks.selectorLabels" . }}
 {{ include "stacks.commonLabels" . }}
-{{- end -}}
-
-{{- define "stacks.redisLabels" -}}
-{{ include "stacks.redisSelectorLabels" . }}
-{{ include "stacks.commonLabels" . }}
-{{- end -}}
-
-{{- define "stacks.redisName" -}}
-{{ include "stacks.fullname" . }}-redis
 {{- end -}}
 
 {{- define "stacks.image" -}}
@@ -65,7 +50,7 @@ X-Auth-Entitlements
 
 {{/* Fails the render if a setting is missing or misplaced. */}}
 {{- define "stacks.checkValues" -}}
-{{- range list "HONEYBADGER_ENV" "SETTINGS__IMAGESERVER__BASE_URI" "SETTINGS__PURL__URL" "SETTINGS__STREAM__URL" "SETTINGS__CORS__ALLOW_ORIGIN_URL" -}}
+{{- range list "REDIS_URL" "HONEYBADGER_ENV" "SETTINGS__IMAGESERVER__BASE_URI" "SETTINGS__PURL__URL" "SETTINGS__STREAM__URL" "SETTINGS__CORS__ALLOW_ORIGIN_URL" -}}
 {{- if not (index $.Values.env .) -}}
 {{- fail (printf "env.%s is required" .) -}}
 {{- end -}}
@@ -75,7 +60,7 @@ X-Auth-Entitlements
 {{- fail (printf "env.%s is a credential; put it in the %s Secret instead" . $.Values.secretName) -}}
 {{- end -}}
 {{- end -}}
-{{- range list "REDIS_URL" "SETTINGS__USER__LOCATIONS_FILE" "HOME" "SETTINGS__AUTH__TRUST_GATEWAY_HEADERS" -}}
+{{- range list "SETTINGS__USER__LOCATIONS_FILE" "HOME" "SETTINGS__AUTH__TRUST_GATEWAY_HEADERS" -}}
 {{- if hasKey $.Values.env . -}}
 {{- fail (printf "env.%s is set by the chart" .) -}}
 {{- end -}}

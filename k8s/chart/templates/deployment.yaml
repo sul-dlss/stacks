@@ -45,8 +45,6 @@ spec:
             - configMapRef:
                 name: {{ include "stacks.fullname" . }}
           env:
-            - name: REDIS_URL
-              value: redis://{{ include "stacks.redisName" . }}:6379/0
             - name: SETTINGS__USER__LOCATIONS_FILE
               value: {{ include "stacks.locationsDir" . }}/approved_locations.yml
             # The image's home directory is on the read-only root filesystem.

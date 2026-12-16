@@ -1,6 +1,6 @@
 # Deploying to Kubernetes
 
-This directory deploys stacks to Kubernetes with a Helm chart, at <https://stacks-k8s-test.stanford.edu> (`test`, in the stanford-test cluster). ArgoCD watches `main` in this repository. Credentials stay in Vault and the operator's shell; none are committed.
+This directory deploys stacks to Kubernetes with a Helm chart, at <https://sul-stacks-test.stanford.edu> (`test`, in the stanford-test cluster). ArgoCD watches `main` in this repository (`k8s-deploy` until that branch merges). Credentials stay in Vault and the operator's shell; none are committed.
 
 The VMs (stacks-stage, stacks-uat, stacks.stanford.edu) are still deployed with Capistrano, and keep their Apache and Shibboleth setup. The app supports both.
 
@@ -30,7 +30,6 @@ The chart in `chart/` creates:
 - A **Service** (`ClusterIP` on port 80, plain HTTP).
 - A **ListenerSet** and **HTTPRoute** that register the hostname with the cluster's shared Envoy Gateway. The F5 terminates TLS. The route has no request time limit, since downloads stream for as long as the client takes.
 - A **ClientTrafficPolicy** on the ListenerSet that passes `%2F` in IIIF identifiers through unchanged (as Apache's `AllowEncodedSlashes NoDecode` did), and strips the login headers from every request (see [Login](#login)).
-- A **Redis** Deployment and Service for the Rails cache, shared by the web pods. It keeps nothing on disk, and a NetworkPolicy lets only the web pods connect.
 - When `oidc.enabled` is set, a second **HTTPRoute** and an Envoy **SecurityPolicy** for login.
 - A **ConfigMap** from the `env` values, and a **PodDisruptionBudget** that keeps all but one pod running during node drains.
 
@@ -42,14 +41,14 @@ The chart doesn't create the Secrets; `bin/create-secrets` does.
 
 On the VMs, Apache requires a Shibboleth login on `/auth`, `/file/auth` and `/image/iiif/auth`, and passes the user and their `eduPersonEntitlement` values to Rails. In Kubernetes, the Envoy Gateway's OIDC filter does the same with login.stanford.edu:
 
-1. An unauthenticated request for `/auth/iiif`, `/file/auth/…` or `/image/iiif/auth/…` is redirected to login.stanford.edu. After login, it redirects back to `/auth/oidc/callback`, and Envoy returns the user to the page they asked for.
+1. An unauthenticated request for `/auth/iiif`, `/file/auth/…` or `/image/iiif/auth/…` is redirected to login.stanford.edu. After login, it redirects back to `/oauth2/callback`, and Envoy returns the user to the page they asked for.
 2. Envoy reads the ID token from its `stacks-id-token` cookie and allows only users whose `eduperson_entitlement` claim includes one of `oidc.allowedEntitlements`, the same groups Apache required. Everyone else gets a 403.
 3. Envoy sets `X-Auth-User` (from the `email` claim) and `X-Auth-Entitlements` (the entitlements joined with commas). `WebauthController` stores both in the Rails session, as it does with Shibboleth's attributes. The ClientTrafficPolicy strips both headers from every incoming request before any other filter runs, so clients can't supply them. Rails reads the headers only when `Settings.auth.trust_gateway_headers` is on, which the chart sets with `route.enabled`; it's off by default, so the VMs ignore them and use only Shibboleth's `REMOTE_USER`.
 4. `/auth/logout` clears the Rails session. Envoy's OIDC cookies stay until the ID token expires, so logging in again soon after doesn't ask for a password, as with Shibboleth's single sign-on session.
 
 Until `oidc.enabled` is true, the login paths answer 503 and nobody can log in. Anonymous, location and token access all work without it. To turn login on:
 
-1. Ask Ops for an OIDC client on spdb.stanford.edu with the redirect URL `https://<hostname>/auth/oidc/callback` and the `openid`, `email` and `eduperson_entitlement` scopes. Its **ID token** must carry the `email` and `eduperson_entitlement` claims, because Envoy doesn't call the userinfo endpoint. Store the secret in Vault at `puppet/application/stacks/<env>/oidc`, in the `client_secret` field.
+1. Ask Ops for an OIDC client on spdb.stanford.edu with the redirect URL `https://<hostname>/oauth2/callback` and the `openid`, `email` and `eduperson_entitlement` scopes. Its **ID token** must carry the `email` and `eduperson_entitlement` claims, because Envoy doesn't call the userinfo endpoint. Store the secret in Vault at `puppet/application/stacks/<env>/oidc`, in the `client_secret` field.
 2. Run `k8s/bin/create-secrets <env>`. It writes the secret to the `stacks-oidc` Secret as `client-secret`, where the SecurityPolicy reads it.
 3. Set `oidc.clientID` and `oidc.enabled: true` in `values/<env>.yaml`. Commit and push.
 
@@ -57,12 +56,12 @@ Until `oidc.enabled` is true, the login paths answer 503 and nobody can log in. 
 
 An environment is a values file, `values/<environment>.yaml`, deployed by its ArgoCD Application, `argocd/stacks-<environment>.yaml`, into the namespace `stacks-<environment>`. `bin/deploy` and `bin/create-secrets` take the environment as their first argument.
 
-`test` uses the same services as stacks-stage (persimmon-stage, sul-purl-stage, sul-streamengine-stage, embed-stage) and shares stage's secrets in Vault.
+`test` uses the same services as stacks-stage (persimmon-stage, sul-purl-stage, sul-streamengine-stage, embed-stage) and shares stage's secrets in Vault. Its Rails cache is database 1 on dlss-access-redis-stage, set with `REDIS_URL` in `values/test.yaml`; stacks-stage uses database 0.
 
 To bring up an environment for the first time:
 
 1. Ask Ops to create the `stacks-<env>` namespace, and an ArgoCD project named `stacks-<env>` that allows `https://github.com/sul-dlss/stacks.git` as a source and that namespace as a destination. Ask which ArgoCD instance manages the cluster; if it doesn't run in that cluster, set `destination.server` in the Application to the cluster URL Ops gives.
-2. Ask Ops to point the hostname at the cluster in NetDB and on the F5, and to let the namespace reach S3 (sul-weka-s3), purl, the image server and the stream server.
+2. Ask Ops to point the hostname at the cluster in NetDB and on the F5, and to let the namespace reach Redis, S3 (sul-weka-s3), purl, the image server and the stream server.
 3. Set `KUBE_CONTEXT_<ENV>` in `k8s/.env` to that cluster's context.
 4. Add the environment's Vault paths to `bin/create-secrets`, then run `k8s/bin/create-secrets <env>`.
 5. Apply the Application with `kubectl apply -f k8s/argocd/stacks-<env>.yaml`, or ask Ops to.
@@ -99,7 +98,7 @@ Non-secret settings go in `env` in `values/<environment>.yaml`. The [config gem]
 ```sh
 kubectl -n stacks-test port-forward service/stacks 8080:80
 curl -i http://localhost:8080/status/all
-curl -i https://stacks-k8s-test.stanford.edu/status/all
+curl -i https://sul-stacks-test.stanford.edu/status/all
 kubectl -n stacks-test logs deploy/stacks -f
 kubectl -n stacks-test exec -it deploy/stacks -- bin/rails console
 ```

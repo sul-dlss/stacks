@@ -13,7 +13,9 @@ spec:
   source:
     # HTTPS, since the repository is public and needs no credentials.
     repoURL: https://github.com/sul-dlss/stacks.git
-    targetRevision: main
+    # TODO: change to main when the k8s-deploy branch merges. CI builds images
+    # for k8s-deploy until then.
+    targetRevision: k8s-deploy
     path: k8s/chart
     helm:
       releaseName: stacks
