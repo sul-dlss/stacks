@@ -11,6 +11,55 @@ RSpec.describe WebauthController do
     request.env['eduPersonEntitlement'] = 'a;b'
   end
 
+  describe '#login' do
+    context 'with a Shibboleth login' do
+      it 'stores user information from Shibboleth in the session' do
+        get :login
+        expect(response).to be_successful
+        expect(session.to_h).to include 'remote_user' => 'username', 'workgroups' => 'a;b'
+      end
+    end
+
+    context 'without Shibboleth' do
+      before do
+        request.env.delete('REMOTE_USER')
+        request.env.delete('eduPersonEntitlement')
+        allow(Settings.oidc).to receive(:client_id).and_return(client_id)
+      end
+
+      let(:client_id) { 'w-123' }
+
+      it 'sends the user to log in through OIDC, then back here' do
+        get :login
+        expect(response).to redirect_to '/auth/stanford'
+        expect(session[:oidc_return_to]).to eq '/auth/iiif'
+      end
+
+      context 'when the user already logged in through OIDC' do
+        before do
+          session[:remote_user] = 'oidc-user@stanford.edu'
+          session[:workgroups] = 'stanford:stanford'
+        end
+
+        it 'keeps their session' do
+          get :login
+          expect(response).to be_successful
+          expect(session.to_h).to include 'remote_user' => 'oidc-user@stanford.edu', 'workgroups' => 'stanford:stanford'
+        end
+      end
+
+      context 'when no OIDC client is configured' do
+        let(:client_id) { nil }
+
+        it 'is unavailable' do
+          get :login
+          expect(response).to have_http_status(:service_unavailable)
+          expect(session[:remote_user]).to be_nil
+        end
+      end
+    end
+  end
+
   describe '#logout' do
     it 'gives directions for quitting the browser session' do
       get :logout
@@ -77,63 +126,6 @@ RSpec.describe WebauthController do
 
     it 'returns the user to the image' do
       expect(subject).to redirect_to iiif_url(params)
-    end
-  end
-
-  describe '#login' do
-    context 'when the gateway sent login headers' do
-      before do
-        request.env.delete('REMOTE_USER')
-        request.env.delete('eduPersonEntitlement')
-        request.headers['X-Auth-User'] = 'gateway-user@stanford.edu'
-        request.headers['X-Auth-Entitlements'] = 'stanford:stanford,lane:proxy-access'
-      end
-
-      context 'when the deployment trusts gateway headers' do
-        before do
-          allow(Settings.auth).to receive(:trust_gateway_headers).and_return(true)
-        end
-
-        it 'stores user information from the gateway headers in the session' do
-          get :login
-          expect(response).to be_successful
-          expect(session.to_h).to include 'remote_user' => 'gateway-user@stanford.edu',
-                                          'workgroups' => 'stanford:stanford;lane:proxy-access'
-        end
-      end
-
-      context 'when the deployment does not trust gateway headers' do
-        it 'ignores them' do
-          get :login
-          expect(response).to have_http_status(:service_unavailable)
-          expect(session[:remote_user]).to be_nil
-        end
-      end
-    end
-
-    context 'when Shibboleth and the gateway both sent a user' do
-      before do
-        allow(Settings.auth).to receive(:trust_gateway_headers).and_return(true)
-        request.headers['X-Auth-User'] = 'gateway-user@stanford.edu'
-      end
-
-      it 'uses the Shibboleth user' do
-        get :login
-        expect(session.to_h).to include 'remote_user' => 'username', 'workgroups' => 'a;b'
-      end
-    end
-
-    context 'when nothing in front of Rails logged the user in' do
-      before do
-        request.env.delete('REMOTE_USER')
-        request.env.delete('eduPersonEntitlement')
-      end
-
-      it 'is unavailable' do
-        get :login
-        expect(response).to have_http_status(:service_unavailable)
-        expect(session[:remote_user]).to be_nil
-      end
     end
   end
 end

@@ -29,8 +29,7 @@ The chart in `chart/` creates:
 - A **Deployment** of the web server (two replicas): the image's default command, Puma on port 3000. The startup, readiness and liveness probes use OkComputer's `GET /status`, which answers once the app has booted. It doesn't contact S3, Redis or purl, so an outage of any of them shows errors instead of taking every pod out of the Service.
 - A **Service** (`ClusterIP` on port 80, plain HTTP).
 - A **ListenerSet** and **HTTPRoute** that register the hostname with the cluster's shared Envoy Gateway. The F5 terminates TLS. The route has no request time limit, since downloads stream for as long as the client takes.
-- A **ClientTrafficPolicy** on the ListenerSet that passes `%2F` in IIIF identifiers through unchanged (as Apache's `AllowEncodedSlashes NoDecode` did), and strips the login headers from every request (see [Login](#login)).
-- When `oidc.enabled` is set, a second **HTTPRoute** and an Envoy **SecurityPolicy** for login.
+- A **ClientTrafficPolicy** on the ListenerSet that passes `%2F` in IIIF identifiers through unchanged, as Apache's `AllowEncodedSlashes NoDecode` did.
 - A **ConfigMap** from the `env` values, and a **PodDisruptionBudget** that keeps all but one pod running during node drains.
 
 The root filesystem is read-only. The pods read the approved locations file (the IP addresses of each reading room) from the `stacks-locations` Secret at startup.
@@ -39,18 +38,20 @@ The chart doesn't create the Secrets; `bin/create-secrets` does.
 
 ## Login
 
-On the VMs, Apache requires a Shibboleth login on `/auth`, `/file/auth` and `/image/iiif/auth`, and passes the user and their `eduPersonEntitlement` values to Rails. In Kubernetes, the Envoy Gateway's OIDC filter does the same with login.stanford.edu:
+On the VMs, Apache requires a Shibboleth login on `/auth`, `/file/auth` and `/image/iiif/auth`, and passes the user and their `eduPersonEntitlement` values to Rails. In Kubernetes there's no Shibboleth, so Rails logs users in through login.stanford.edu's OIDC provider itself, with [omniauth_openid_connect](https://github.com/omniauth/omniauth_openid_connect):
 
-1. An unauthenticated request for `/auth/iiif`, `/file/auth/…` or `/image/iiif/auth/…` is redirected to login.stanford.edu. After login, it redirects back to `/oauth2/callback`, and Envoy returns the user to the page they asked for.
-2. Envoy keeps the tokens in encrypted cookies. Its OIDC filter passes the decrypted ID token to its JWT filter in `X-Auth-ID-Token`, which checks the signature and allows only users whose `eduperson_entitlement` claim includes one of `oidc.allowedEntitlements`, the same groups Apache required. Everyone else gets a 403.
-3. Envoy sets `X-Auth-User` (from the `email` claim) and `X-Auth-Entitlements` (the entitlements joined with commas). `WebauthController` stores both in the Rails session, as it does with Shibboleth's attributes. The ClientTrafficPolicy strips these headers and `X-Auth-ID-Token` from every incoming request before any other filter runs, so clients can't supply them. Rails reads the headers only when `Settings.auth.trust_gateway_headers` is on, which the chart sets with `route.enabled`; it's off by default, so the VMs ignore them and use only Shibboleth's `REMOTE_USER`.
-4. `/auth/logout` clears the Rails session. Envoy's OIDC cookies stay until the ID token expires, so logging in again soon after doesn't ask for a password, as with Shibboleth's single sign-on session.
+1. A request for `/auth/iiif`, `/file/auth/…` or `/image/iiif/auth/…` without a Shibboleth `REMOTE_USER` or an existing login goes to `WebauthController`, which remembers the path and redirects to `/auth/stanford`. OmniAuth redirects from there to login.stanford.edu.
+2. login.stanford.edu redirects back to `/oauth2/callback`. OmniAuth exchanges the code and calls the userinfo endpoint, the only place login.stanford.edu releases `email` and the workgroups (`groups`); the ID token carries neither.
+3. `OidcController` allows only users in one of `user.stanford_groups`, the same groups Apache requires; everyone else gets a 403. It stores the email and workgroups in the Rails session, as a Shibboleth login does, and returns the user to the path from step 1.
+4. `/auth/logout` clears the Rails session. login.stanford.edu's single sign-on session stays, as with Shibboleth.
 
-Until `oidc.enabled` is true, the login paths answer 503 and nobody can log in. Anonymous, location and token access all work without it. To turn login on:
+Login is on when `SETTINGS__OIDC__CLIENT_ID` is set; without it, the login paths answer 503 unless Shibboleth is in front. To set up an environment:
 
-1. Ask Ops for an OIDC client on spdb.stanford.edu with the redirect URL `https://<hostname>/oauth2/callback` and the `openid`, `email` and `eduperson_entitlement` scopes. Its **ID token** must carry the `email` and `eduperson_entitlement` claims, because Envoy doesn't call the userinfo endpoint. Store the secret in Vault at `puppet/application/stacks/<env>/oidc`, in the `client_secret` field.
-2. Run `k8s/bin/create-secrets <env>`. It writes the secret to the `stacks-oidc` Secret as `client-secret`, where the SecurityPolicy reads it.
-3. Set `oidc.clientID` and `oidc.enabled: true` in `values/<env>.yaml`. Commit and push.
+1. Ask Ops for an OIDC client on spdb.stanford.edu with the redirect URL `https://<hostname>/oauth2/callback`, the `openid`, `email` and `eduperson_entitlement` scopes, and the workgroups in `user.stanford_groups` (`config/settings.yml`) released. Ops stores it in Vault at `puppet/application/stacks/<env>/oidc`, in the `client_id` and `client_secret` fields.
+2. Run `k8s/bin/create-secrets <env>`, which copies the client secret to the `stacks` Secret.
+3. Set `SETTINGS__OIDC__CLIENT_ID` and `SETTINGS__OIDC__REDIRECT_URI` in `env` in `values/<env>.yaml`. Commit and push.
+
+The pods must be able to reach login.stanford.edu, for discovery, the token exchange and userinfo.
 
 ## Environments
 
@@ -83,7 +84,7 @@ vault login -method oidc
 k8s/bin/create-secrets test
 ```
 
-`bin/create-secrets <environment>` writes the credentials to the `stacks` Secret, under the names of the environment variables the app reads, and `approved_locations.yml` from Puppet to the `stacks-locations` Secret. If Vault has an OIDC client for the environment, it also writes its secret to `stacks-oidc`. Run it again after rotating a credential or changing the locations in Puppet, then restart the pods with the command it prints, because pods read both only at startup.
+`bin/create-secrets <environment>` writes the credentials to the `stacks` Secret, under the names of the environment variables the app reads, and `approved_locations.yml` from Puppet to the `stacks-locations` Secret. Run it again after rotating a credential or changing the locations in Puppet, then restart the pods with the command it prints, because pods read both only at startup.
 
 ### Adding a secret
 
@@ -103,4 +104,4 @@ kubectl -n stacks-test logs deploy/stacks -f
 kubectl -n stacks-test exec -it deploy/stacks -- bin/rails console
 ```
 
-Location-based access depends on `request.remote_ip` being the client's address. The gateway's ClientTrafficPolicy trusts one `X-Forwarded-For` hop (the F5), and Rails trusts private-network proxies. Check that the request logs show client addresses, not the F5's.
+Location-based access depends on `request.remote_ip` being the client's address. The F5 sets `X-Forwarded-For` to the client's address, replacing any the client sent, and Rails trusts private-network proxies, so the request logs show client addresses. Requests over the VPN show the VPN address.

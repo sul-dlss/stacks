@@ -29,6 +29,9 @@ Rails.application.routes.draw do
 
   get '/auth/iiif' => 'webauth#login', as: :iiif_auth_api
   get '/auth/logout' => 'webauth#logout', as: :logout
+  # OmniAuth (config/initializers/omniauth.rb) handles /auth/stanford, and the callback before Rails does.
+  get '/oauth2/callback' => 'oidc#callback'
+  get '/auth/failure' => 'oidc#failure'
   get '/image/iiif/token' => 'iiif/auth/v1/token#create', as: :iiif_token_api
 
   constraints id: druid_regex, file_name: %r{[^/]+}, size: %r{[^/]+} do

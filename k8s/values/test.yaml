@@ -18,6 +18,10 @@ env:
   SETTINGS__STREAM__URL: https://sul-streamengine-stage.stanford.edu/edge/_definst_
   SETTINGS__PURL__URL: https://sul-purl-stage.stanford.edu/
   SETTINGS__CORS__ALLOW_ORIGIN_URL: https://embed-stage.stanford.edu
+  # The login.stanford.edu client Ops registered; its secret is in Vault at
+  # puppet/application/stacks/test/oidc, which `k8s/bin/create-secrets test` copies.
+  SETTINGS__OIDC__CLIENT_ID: w-76daee6f3e01af
+  SETTINGS__OIDC__REDIRECT_URI: https://sul-stacks-test.stanford.edu/oauth2/callback
 
 replicaCount: 2
 
@@ -25,11 +29,3 @@ route:
   enabled: true
   hostnames:
     - sul-stacks-test.stanford.edu
-
-oidc:
-  # Registered by Ops with the redirect URL
-  # https://sul-stacks-test.stanford.edu/oauth2/callback. The ID and secret are in
-  # Vault at puppet/application/stacks/test/oidc; `k8s/bin/create-secrets test`
-  # copies the secret to the stacks-oidc Secret.
-  enabled: true
-  clientID: w-76daee6f3e01af

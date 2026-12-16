@@ -1,17 +1,11 @@
 # frozen_string_literal: true
 
 ##
-# Authentication endpoints. Every action except logout requires a login in front of Rails:
-# - On the VMs, Apache's mod_shib sets REMOTE_USER and eduPersonEntitlement in the Rack env.
-# - In Kubernetes, the gateway's OIDC filter sets USER_HEADER and ENTITLEMENTS_HEADER from the
-#   ID token on these routes only (see k8s/chart/templates/login-route.yaml), and strips both
-#   headers from every incoming request first, so a client can't supply them. Rails reads the
-#   headers only when Settings.auth.trust_gateway_headers is on.
+# Authentication endpoints. Every action except logout requires a login:
+# - On the VMs, Apache's mod_shib requires one, and sets REMOTE_USER and eduPersonEntitlement.
+# - Without Shibboleth (Kubernetes), users log in through login.stanford.edu (OidcController),
+#   then come back here.
 class WebauthController < ApplicationController
-  USER_HEADER = 'X-Auth-User'
-  # The gateway joins the eduperson_entitlement claim's values with commas.
-  ENTITLEMENTS_HEADER = 'X-Auth-Entitlements'
-
   before_action do
     raise CanCan::AccessDenied, 'Unable to authenticate' unless current_user
   end
@@ -57,22 +51,18 @@ class WebauthController < ApplicationController
   private
 
   def write_auth_session_info
-    user, workgroups = shibboleth_login || gateway_login
-    # Nothing in front of Rails requires a login (e.g. oidc.enabled is false in Kubernetes).
-    return render plain: 'Login is not available.', status: :service_unavailable unless user
-
-    session[:remote_user] = user
-    session[:workgroups] = workgroups.join(';')
+    if request.env['REMOTE_USER'].present?
+      session[:remote_user] = request.env['REMOTE_USER']
+      session[:workgroups] = workgroups_from_env.join(';')
+    elsif session[:remote_user].blank?
+      start_oidc_login
+    end
   end
 
-  def shibboleth_login
-    [request.env['REMOTE_USER'], workgroups_from_env] if request.env['REMOTE_USER'].present?
-  end
+  def start_oidc_login
+    return render plain: 'Login is not available.', status: :service_unavailable if Settings.oidc.client_id.blank?
 
-  def gateway_login
-    return unless Settings.auth.trust_gateway_headers
-    return if request.headers[USER_HEADER].blank?
-
-    [request.headers[USER_HEADER], request.headers.fetch(ENTITLEMENTS_HEADER, '').split(',')]
+    session[:oidc_return_to] = request.fullpath
+    redirect_to '/auth/stanford'
   end
 end

@@ -53,12 +53,15 @@ user:
   # Managed by Puppet on deployed servers.
   locations_file: ~
 
-auth:
-  # Read the logged-in user from the X-Auth-User and X-Auth-Entitlements headers when
-  # Shibboleth hasn't set REMOTE_USER. Only for deployments whose gateway sets those headers
-  # from the OIDC ID token and strips any copy a client sends (Kubernetes). Never on the VMs,
-  # where Apache passes client headers through.
-  trust_gateway_headers: false
+oidc:
+  # A login.stanford.edu OIDC client, for deployments without Shibboleth in front of Rails
+  # (Kubernetes). When client_id is set, the login routes send users without a Shibboleth
+  # REMOTE_USER there. See config/initializers/omniauth.rb.
+  issuer: https://login.stanford.edu
+  client_id: ~
+  client_secret: ~
+  # The redirect URL registered for the client in SPDB: https://<hostname>/oauth2/callback
+  redirect_uri: ~
 
 cors:
   allow_origin_url: "https://embed.stanford.edu"

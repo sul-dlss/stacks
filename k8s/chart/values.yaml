@@ -13,8 +13,7 @@ secretName: stacks
 locationsSecretName: stacks-locations
 
 # Non-secret settings, passed to the app as a ConfigMap. Never put credentials
-# here. The chart sets SETTINGS__USER__LOCATIONS_FILE, HOME and
-# SETTINGS__AUTH__TRUST_GATEWAY_HEADERS itself.
+# here. The chart sets SETTINGS__USER__LOCATIONS_FILE and HOME itself.
 env: {}
   # HONEYBADGER_ENV: test
   # SETTINGS__IMAGESERVER__BASE_URI: https://imageserver.example.edu/v3/
@@ -39,29 +38,6 @@ route:
   # downloads can stream for as long as the client takes. Envoy still closes
   # streams that sit idle.
   requestTimeout: 0s
-
-# Login through the Envoy Gateway's OIDC filter, on the paths Apache protected
-# with Shibboleth. While this is disabled, those paths answer 503 and nobody
-# can log in. Requires route.enabled.
-oidc:
-  enabled: false
-  issuer: https://login.stanford.edu
-  # From https://login.stanford.edu/.well-known/openid-configuration
-  jwksURI: https://login.stanford.edu/idp/profile/oidc/keyset
-  # The client ID Ops registers for this environment. Not a secret; the JWT
-  # provider checks ID tokens were issued to it.
-  clientID: ""
-  # Secret with the client secret under the key client-secret. The chart does
-  # not create it; bin/create-secrets does.
-  clientSecretName: stacks-oidc
-  # Keep in sync with user.stanford_groups in config/settings.yml.
-  allowedEntitlements:
-    - stanford:stanford
-    - stanford:academic
-    - stanford:administrative
-    - organization:sumc
-    - sulair:proxy-access
-    - lane:proxy-access
 
 # Puma runs RAILS_MAX_THREADS (default 3) threads in one process. Each file
 # download holds a thread for as long as it streams.

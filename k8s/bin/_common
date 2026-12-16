@@ -36,7 +36,6 @@ use_environment() {
 release=stacks
 secret_name=stacks
 locations_secret_name=stacks-locations
-oidc_secret_name=stacks-oidc
 
 # kubectl against the configured context and namespace.
 kube() {

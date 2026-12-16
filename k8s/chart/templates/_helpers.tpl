@@ -32,29 +32,14 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 /etc/stacks/locations
 {{- end -}}
 
-{{/*
-The headers the gateway sets on the login routes from the OIDC ID token. They
-must match WebauthController::USER_HEADER and ENTITLEMENTS_HEADER in the app.
-*/}}
-{{- define "stacks.userHeader" -}}
-X-Auth-User
-{{- end -}}
-{{- define "stacks.entitlementsHeader" -}}
-X-Auth-Entitlements
-{{- end -}}
-{{/* Where the OIDC filter passes the decrypted ID token to the JWT filter. */}}
-{{- define "stacks.idTokenHeader" -}}
-X-Auth-ID-Token
-{{- end -}}
-
 {{/* The credentials the app reads from the Secret, by environment variable. */}}
 {{- define "stacks.secretKeys" -}}
-{{- list "SECRET_KEY_BASE" "HONEYBADGER_API_KEY" "SETTINGS__S3__ACCESS_KEY_ID" "SETTINGS__S3__SECRET_ACCESS_KEY" "SETTINGS__STREAM__SECURITY_TOKEN_SECRET" "SETTINGS__SERVICE_TOKEN__HMAC_SECRET" | toJson -}}
+{{- list "SECRET_KEY_BASE" "HONEYBADGER_API_KEY" "SETTINGS__S3__ACCESS_KEY_ID" "SETTINGS__S3__SECRET_ACCESS_KEY" "SETTINGS__STREAM__SECURITY_TOKEN_SECRET" "SETTINGS__SERVICE_TOKEN__HMAC_SECRET" "SETTINGS__OIDC__CLIENT_SECRET" | toJson -}}
 {{- end -}}
 
 {{/* Fails the render if a setting is missing or misplaced. */}}
 {{- define "stacks.checkValues" -}}
-{{- range list "REDIS_URL" "HONEYBADGER_ENV" "SETTINGS__IMAGESERVER__BASE_URI" "SETTINGS__PURL__URL" "SETTINGS__STREAM__URL" "SETTINGS__CORS__ALLOW_ORIGIN_URL" -}}
+{{- range list "REDIS_URL" "HONEYBADGER_ENV" "SETTINGS__IMAGESERVER__BASE_URI" "SETTINGS__PURL__URL" "SETTINGS__STREAM__URL" "SETTINGS__CORS__ALLOW_ORIGIN_URL" "SETTINGS__OIDC__CLIENT_ID" "SETTINGS__OIDC__REDIRECT_URI" -}}
 {{- if not (index $.Values.env .) -}}
 {{- fail (printf "env.%s is required" .) -}}
 {{- end -}}
@@ -64,17 +49,9 @@ X-Auth-ID-Token
 {{- fail (printf "env.%s is a credential; put it in the %s Secret instead" . $.Values.secretName) -}}
 {{- end -}}
 {{- end -}}
-{{- range list "SETTINGS__USER__LOCATIONS_FILE" "HOME" "SETTINGS__AUTH__TRUST_GATEWAY_HEADERS" -}}
+{{- range list "SETTINGS__USER__LOCATIONS_FILE" "HOME" -}}
 {{- if hasKey $.Values.env . -}}
 {{- fail (printf "env.%s is set by the chart" .) -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.oidc.enabled -}}
-{{- if not .Values.route.enabled -}}
-{{- fail "oidc.enabled requires route.enabled" -}}
-{{- end -}}
-{{- if not .Values.oidc.clientID -}}
-{{- fail "oidc.clientID is required when oidc.enabled is true" -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

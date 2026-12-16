@@ -78,13 +78,4 @@ spec:
   # decoded path, which the routes don't match. (Apache had AllowEncodedSlashes NoDecode.)
   path:
     escapedSlashesAction: KeepUnchanged
-  headers:
-    # Only the gateway may set the login headers. This runs before the OIDC and
-    # JWT filters, so it drops a client's copy on every path; on the login route
-    # the OIDC filter then sets the ID token header, and the JWT filter the rest.
-    earlyRequestHeaders:
-      remove:
-        - {{ include "stacks.userHeader" . }}
-        - {{ include "stacks.entitlementsHeader" . }}
-        - {{ include "stacks.idTokenHeader" . }}
 {{- end }}
