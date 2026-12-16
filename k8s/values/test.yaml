@@ -27,9 +27,9 @@ route:
     - sul-stacks-test.stanford.edu
 
 oidc:
-  # TODO: Ops registered a client with the redirect URL
-  # https://sul-stacks-test.stanford.edu/oauth2/callback, and stored it in Vault
-  # at puppet/application/stacks/test/oidc. Run `k8s/bin/create-secrets test`,
-  # set clientID, and enable.
-  enabled: false
-  clientID: ""
+  # Registered by Ops with the redirect URL
+  # https://sul-stacks-test.stanford.edu/oauth2/callback. The ID and secret are in
+  # Vault at puppet/application/stacks/test/oidc; `k8s/bin/create-secrets test`
+  # copies the secret to the stacks-oidc Secret.
+  enabled: true
+  clientID: w-76daee6f3e01af
