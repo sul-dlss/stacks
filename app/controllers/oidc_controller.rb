@@ -10,11 +10,7 @@ class OidcController < ApplicationController
     # Like Apache's shib-attr rule, only users in one of these workgroups may log in.
     raw_info = auth.extra.raw_info
     groups = raw_info.fetch('groups', [])
-    unless groups.intersect?(Settings.user.stanford_groups)
-      # Logged, not shown: which claims came back, to tell a missing release from a different format.
-      raise CanCan::AccessDenied, "Not in a permitted workgroup. Claims: #{raw_info.keys.sort.join(', ')}; " \
-                                  "groups: #{groups.inspect}; eduPersonEntitlement: #{raw_info['eduPersonEntitlement'].inspect}"
-    end
+    raise CanCan::AccessDenied, denied_message(raw_info) unless groups.intersect?(Settings.user.stanford_groups)
 
     session[:remote_user] = auth.info.email
     session[:workgroups] = groups.join(';')
@@ -23,5 +19,13 @@ class OidcController < ApplicationController
 
   def failure
     raise CanCan::AccessDenied, "Login failed: #{params[:message]}"
+  end
+
+  private
+
+  # Logged, not shown: which claims came back, to tell a missing release from a different format.
+  def denied_message(raw_info)
+    "Not in a permitted workgroup. Claims: #{raw_info.keys.sort.join(', ')}; groups: #{raw_info['groups'].inspect}; " \
+      "eduPersonEntitlement: #{raw_info['eduPersonEntitlement'].inspect}"
   end
 end
