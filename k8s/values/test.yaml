@@ -10,6 +10,8 @@ env:
   # The Rails cache. stacks-stage uses db 0, purl-fetcher-stage 2 and requests 5.
   REDIS_URL: redis://dlss-access-redis-stage.stanford.edu:6379/1
   HONEYBADGER_ENV: k8s-test
+  # Errors only; Insights events count against the project's quota.
+  HONEYBADGER_INSIGHTS_ENABLED: "false"
   NEW_RELIC_AGENT_ENABLED: "false"
   RAILS_MAX_THREADS: "10"
   SETTINGS__IMAGESERVER__BASE_URI: https://persimmon-stage.stanford.edu/v3/
