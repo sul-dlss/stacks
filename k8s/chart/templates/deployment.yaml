@@ -52,6 +52,12 @@ spec:
             # The image's home directory is on the read-only root filesystem.
             - name: HOME
               value: /tmp
+            {{- if .Values.route.enabled }}
+            # The route's ClientTrafficPolicy strips the login headers from every request, so
+            # only the gateway's OIDC filter can set them. Without it, clients could.
+            - name: SETTINGS__AUTH__TRUST_GATEWAY_HEADERS
+              value: "true"
+            {{- end }}
             {{- range include "stacks.secretKeys" . | fromJsonArray }}
             - name: {{ . }}
               valueFrom:

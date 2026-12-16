@@ -75,7 +75,7 @@ X-Auth-Entitlements
 {{- fail (printf "env.%s is a credential; put it in the %s Secret instead" . $.Values.secretName) -}}
 {{- end -}}
 {{- end -}}
-{{- range list "REDIS_URL" "SETTINGS__USER__LOCATIONS_FILE" "HOME" -}}
+{{- range list "REDIS_URL" "SETTINGS__USER__LOCATIONS_FILE" "HOME" "SETTINGS__AUTH__TRUST_GATEWAY_HEADERS" -}}
 {{- if hasKey $.Values.env . -}}
 {{- fail (printf "env.%s is set by the chart" .) -}}
 {{- end -}}

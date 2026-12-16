@@ -81,7 +81,7 @@ RSpec.describe WebauthController do
   end
 
   describe '#login' do
-    context 'when the gateway logged the user in' do
+    context 'when the gateway sent login headers' do
       before do
         request.env.delete('REMOTE_USER')
         request.env.delete('eduPersonEntitlement')
@@ -89,11 +89,37 @@ RSpec.describe WebauthController do
         request.headers['X-Auth-Entitlements'] = 'stanford:stanford,lane:proxy-access'
       end
 
-      it 'stores user information from the gateway headers in the session' do
+      context 'when the deployment trusts gateway headers' do
+        before do
+          allow(Settings.auth).to receive(:trust_gateway_headers).and_return(true)
+        end
+
+        it 'stores user information from the gateway headers in the session' do
+          get :login
+          expect(response).to be_successful
+          expect(session.to_h).to include 'remote_user' => 'gateway-user@stanford.edu',
+                                          'workgroups' => 'stanford:stanford;lane:proxy-access'
+        end
+      end
+
+      context 'when the deployment does not trust gateway headers' do
+        it 'ignores them' do
+          get :login
+          expect(response).to have_http_status(:service_unavailable)
+          expect(session[:remote_user]).to be_nil
+        end
+      end
+    end
+
+    context 'when Shibboleth and the gateway both sent a user' do
+      before do
+        allow(Settings.auth).to receive(:trust_gateway_headers).and_return(true)
+        request.headers['X-Auth-User'] = 'gateway-user@stanford.edu'
+      end
+
+      it 'uses the Shibboleth user' do
         get :login
-        expect(response).to be_successful
-        expect(session.to_h).to include 'remote_user' => 'gateway-user@stanford.edu',
-                                        'workgroups' => 'stanford:stanford;lane:proxy-access'
+        expect(session.to_h).to include 'remote_user' => 'username', 'workgroups' => 'a;b'
       end
     end
 

@@ -5,7 +5,8 @@
 # - On the VMs, Apache's mod_shib sets REMOTE_USER and eduPersonEntitlement in the Rack env.
 # - In Kubernetes, the gateway's OIDC filter sets USER_HEADER and ENTITLEMENTS_HEADER from the
 #   ID token on these routes only (see k8s/chart/templates/login-route.yaml), and strips both
-#   headers from every incoming request first, so a client can't supply them.
+#   headers from every incoming request first, so a client can't supply them. Rails reads the
+#   headers only when Settings.auth.trust_gateway_headers is on.
 class WebauthController < ApplicationController
   USER_HEADER = 'X-Auth-User'
   # The gateway joins the eduperson_entitlement claim's values with commas.
@@ -69,6 +70,7 @@ class WebauthController < ApplicationController
   end
 
   def gateway_login
+    return unless Settings.auth.trust_gateway_headers
     return if request.headers[USER_HEADER].blank?
 
     [request.headers[USER_HEADER], request.headers.fetch(ENTITLEMENTS_HEADER, '').split(',')]
