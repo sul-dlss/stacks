@@ -66,7 +66,7 @@ module Iiif
             { heading: I18n.t('probe_service.embargoed', date: file.embargo_release_date.to_date),
               icon: I18n.t('probe_service.embargoed_icon') }
           elsif file.restricted_by_location?
-            { heading: I18n.t('probe_service.location', location: Settings.user.locations.labels.send(file.location)),
+            { heading: I18n.t('probe_service.location', location: file.location_label),
               icon: I18n.t('probe_service.location_icon') }
           else
             { heading: I18n.t("probe_service.no_download"), icon: I18n.t('probe_service.no_download_icon') }

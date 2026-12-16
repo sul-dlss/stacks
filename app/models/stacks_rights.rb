@@ -46,8 +46,8 @@ class StacksRights
   end
 
   def rights
-    @rights ||= CocinaRights.new(cocina_file['access'])
+    @rights ||= CocinaDisplay::Structural::FileAccess.new(cocina_file['access'])
   end
 
-  delegate :location, to: :rights
+  delegate :location, :location_label, to: :rights
 end
