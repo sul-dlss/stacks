@@ -8,8 +8,13 @@ class OidcController < ApplicationController
   def callback
     auth = request.env['omniauth.auth']
     # Like Apache's shib-attr rule, only users in one of these workgroups may log in.
-    groups = auth.extra.raw_info.fetch('groups', [])
-    raise CanCan::AccessDenied, 'Not in a permitted workgroup' unless groups.intersect?(Settings.user.stanford_groups)
+    raw_info = auth.extra.raw_info
+    groups = raw_info.fetch('groups', [])
+    unless groups.intersect?(Settings.user.stanford_groups)
+      # Logged, not shown: which claims came back, to tell a missing release from a different format.
+      raise CanCan::AccessDenied, "Not in a permitted workgroup. Claims: #{raw_info.keys.sort.join(', ')}; " \
+                                  "groups: #{groups.inspect}; eduPersonEntitlement: #{raw_info['eduPersonEntitlement'].inspect}"
+    end
 
     session[:remote_user] = auth.info.email
     session[:workgroups] = groups.join(';')
