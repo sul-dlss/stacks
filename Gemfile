@@ -77,3 +77,5 @@ group :production do
 end
 
 gem "aws-sdk-s3", "~> 1.199"
+# Login through login.stanford.edu where Shibboleth doesn't front the app (Kubernetes)
+gem 'omniauth_openid_connect'

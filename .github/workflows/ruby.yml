@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # TODO: remove k8s-deploy once the Kubernetes deployment is merged.
+    branches: [main, k8s-deploy]
   pull_request:
     branches: [main]
 
@@ -44,7 +45,7 @@ jobs:
         run: bin/rubocop --parallel
 
   container:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/k8s-deploy')
     needs: [tests, lint]
     runs-on: ubuntu-latest
     permissions:
@@ -70,7 +71,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest
+            type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=long
 
       - name: Build and publish image

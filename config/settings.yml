@@ -53,6 +53,16 @@ user:
   # Managed by Puppet on deployed servers.
   locations_file: ~
 
+oidc:
+  # A login.stanford.edu OIDC client, for deployments without Shibboleth in front of Rails
+  # (Kubernetes). When client_id is set, the login routes send users without a Shibboleth
+  # REMOTE_USER there. See config/initializers/omniauth.rb.
+  issuer: https://login.stanford.edu
+  client_id: ~
+  client_secret: ~
+  # The redirect URL registered for the client in SPDB: https://<hostname>/oauth2/callback
+  redirect_uri: ~
+
 cors:
   allow_origin_url: "https://embed.stanford.edu"
 

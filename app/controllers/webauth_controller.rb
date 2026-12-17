@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
 ##
-# Authentication endpoint, protected in production by a webauth prompt
+# Authentication endpoints. Every action except logout requires a login:
+# - On the VMs, Apache's mod_shib requires one, and sets REMOTE_USER and eduPersonEntitlement.
+# - Without Shibboleth (Kubernetes), users log in through login.stanford.edu (OidcController),
+#   then come back here.
 class WebauthController < ApplicationController
   before_action do
     raise CanCan::AccessDenied, 'Unable to authenticate' unless current_user
@@ -48,7 +51,18 @@ class WebauthController < ApplicationController
   private
 
   def write_auth_session_info
-    session[:remote_user] = request.env['REMOTE_USER']
-    session[:workgroups] = workgroups_from_env.join(';')
+    if request.env['REMOTE_USER'].present?
+      session[:remote_user] = request.env['REMOTE_USER']
+      session[:workgroups] = workgroups_from_env.join(';')
+    elsif session[:remote_user].blank?
+      start_oidc_login
+    end
+  end
+
+  def start_oidc_login
+    return render plain: 'Login is not available.', status: :service_unavailable if Settings.oidc.client_id.blank?
+
+    session[:oidc_return_to] = request.fullpath
+    redirect_to '/auth/stanford'
   end
 end

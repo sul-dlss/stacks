@@ -1,0 +1,31 @@
+# sul-stacks-test.stanford.edu, in the stanford-test cluster. It talks to the
+# same services as stacks-stage, and shares its secrets.
+
+image:
+  # The commit to run. Change it with `k8s/bin/deploy test <sha>`, then commit
+  # and push to main; ArgoCD rolls it out.
+  tag: "sha-8cc979b6387b2654dc48a086da7fce802907866a"
+
+env:
+  # The Rails cache. stacks-stage uses db 0, purl-fetcher-stage 2 and requests 5.
+  REDIS_URL: redis://dlss-access-redis-stage.stanford.edu:6379/1
+  HONEYBADGER_ENV: k8s-test
+  # Errors only; Insights events count against the project's quota.
+  HONEYBADGER_INSIGHTS_ENABLED: "false"
+  NEW_RELIC_AGENT_ENABLED: "false"
+  RAILS_MAX_THREADS: "10"
+  SETTINGS__IMAGESERVER__BASE_URI: https://persimmon-stage.stanford.edu/v3/
+  SETTINGS__STREAM__URL: https://sul-streamengine-stage.stanford.edu/edge/_definst_
+  SETTINGS__PURL__URL: https://sul-purl-stage.stanford.edu/
+  SETTINGS__CORS__ALLOW_ORIGIN_URL: https://embed-stage.stanford.edu
+  # The login.stanford.edu client Ops registered; its secret is in Vault at
+  # puppet/application/stacks/test/oidc, which `k8s/bin/create-secrets test` copies.
+  SETTINGS__OIDC__CLIENT_ID: w-76daee6f3e01af
+  SETTINGS__OIDC__REDIRECT_URI: https://sul-stacks-test.stanford.edu/oauth2/callback
+
+replicaCount: 2
+
+route:
+  enabled: true
+  hostnames:
+    - sul-stacks-test.stanford.edu

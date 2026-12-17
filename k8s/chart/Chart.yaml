@@ -1,0 +1,8 @@
+apiVersion: v2
+name: stacks
+description: The SUL Stacks Rails application, which serves SDR files, IIIF images and media
+type: application
+version: 0.1.0
+# The image tag is a source commit SHA, set in values/<environment>.yaml.
+appVersion: "unversioned"
+home: https://github.com/sul-dlss/stacks
