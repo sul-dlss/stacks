@@ -12,8 +12,8 @@ class OidcController < ApplicationController
     groups = raw_info.fetch('groups', [])
     raise CanCan::AccessDenied, denied_message(raw_info) unless groups.intersect?(Settings.user.stanford_groups)
 
-    session[:remote_user] = auth.info.email
-    session[:workgroups] = groups.join(';')
+    # login.stanford.edu puts the SUNet ID, which Shibboleth gives as REMOTE_USER, in the profile claim.
+    log_in(raw_info.fetch('profile'), groups)
     redirect_to session.delete(:oidc_return_to)
   end
 
@@ -22,6 +22,12 @@ class OidcController < ApplicationController
   end
 
   private
+
+  def log_in(user, groups)
+    Rails.logger.info("OIDC login for #{user}")
+    session[:remote_user] = user
+    session[:workgroups] = groups.join(';')
+  end
 
   # Logged, not shown: which claims came back, to tell a missing release from a different format.
   def denied_message(raw_info)

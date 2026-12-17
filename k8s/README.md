@@ -41,13 +41,13 @@ The chart doesn't create the Secrets; `bin/create-secrets` does.
 On the VMs, Apache requires a Shibboleth login on `/auth`, `/file/auth` and `/image/iiif/auth`, and passes the user and their `eduPersonEntitlement` values to Rails. In Kubernetes there's no Shibboleth, so Rails logs users in through login.stanford.edu's OIDC provider itself, with [omniauth_openid_connect](https://github.com/omniauth/omniauth_openid_connect):
 
 1. A request for `/auth/iiif`, `/file/auth/…` or `/image/iiif/auth/…` without a Shibboleth `REMOTE_USER` or an existing login goes to `WebauthController`, which remembers the path and redirects to `/auth/stanford`. OmniAuth redirects from there to login.stanford.edu.
-2. login.stanford.edu redirects back to `/oauth2/callback`. OmniAuth exchanges the code and calls the userinfo endpoint, the only place login.stanford.edu releases `email` and the workgroups (`groups`); the ID token carries neither.
-3. `OidcController` allows only users in one of `user.stanford_groups`, the same groups Apache requires; everyone else gets a 403. It stores the email and workgroups in the Rails session, as a Shibboleth login does, and returns the user to the path from step 1.
+2. login.stanford.edu redirects back to `/oauth2/callback`. OmniAuth exchanges the code and calls the userinfo endpoint, the only place login.stanford.edu releases the SUNet ID (the `profile` claim) and the workgroups (`groups`); the ID token carries neither.
+3. `OidcController` allows only users in one of `user.stanford_groups`, the same groups Apache requires; everyone else gets a 403. It stores the SUNet ID and workgroups in the Rails session, as a Shibboleth login does, and returns the user to the path from step 1.
 4. `/auth/logout` clears the Rails session. login.stanford.edu's single sign-on session stays, as with Shibboleth.
 
 Login is on when `SETTINGS__OIDC__CLIENT_ID` is set; without it, the login paths answer 503 unless Shibboleth is in front. To set up an environment:
 
-1. Ask Ops for an OIDC client on spdb.stanford.edu with the redirect URL `https://<hostname>/oauth2/callback`, the `openid`, `email` and `eduperson_entitlement` scopes, and the workgroups in `user.stanford_groups` (`config/settings.yml`) released. Ops stores it in Vault at `puppet/application/stacks/<env>/oidc`, in the `client_id` and `client_secret` fields.
+1. Ask Ops for an OIDC client on spdb.stanford.edu with the redirect URL `https://<hostname>/oauth2/callback`, the `openid`, `profile` and `eduperson_entitlement` scopes, and the workgroups in `user.stanford_groups` (`config/settings.yml`) released. Ops stores it in Vault at `puppet/application/stacks/<env>/oidc`, in the `client_id` and `client_secret` fields.
 2. Run `k8s/bin/create-secrets <env>`, which copies the client secret to the `stacks` Secret.
 3. Set `SETTINGS__OIDC__CLIENT_ID` and `SETTINGS__OIDC__REDIRECT_URI` in `env` in `values/<env>.yaml`. Commit and push.
 

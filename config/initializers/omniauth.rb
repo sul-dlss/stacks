@@ -8,9 +8,9 @@ if Settings.oidc.client_id.present?
              name: :stanford,
              issuer: Settings.oidc.issuer,
              discovery: true,
-             # login.stanford.edu releases email and workgroups only from the userinfo endpoint,
+             # login.stanford.edu releases the SUNet ID and workgroups only from the userinfo endpoint,
              # which the strategy calls after exchanging the code.
-             scope: %i[openid email eduperson_entitlement],
+             scope: %i[openid profile eduperson_entitlement],
              response_type: :code,
              pkce: true,
              callback_path: '/oauth2/callback',
