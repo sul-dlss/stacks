@@ -51,10 +51,15 @@ spec:
   hostnames:
     {{- toYaml .Values.route.hostnames | nindent 4 }}
   rules:
+    # Stacks only serves reads. Envoy answers other methods with a 404, so their
+    # bodies never reach Puma, which buffers large ones to /tmp.
     - matches:
-        - path:
+        {{- range list "GET" "HEAD" "OPTIONS" }}
+        - method: {{ . }}
+          path:
             type: PathPrefix
             value: /
+        {{- end }}
       backendRefs:
         - kind: Service
           name: {{ include "stacks.fullname" . }}
