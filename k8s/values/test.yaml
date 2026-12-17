@@ -4,7 +4,7 @@
 image:
   # The commit to run. Change it with `k8s/bin/deploy test <sha>`, then commit
   # and push to main; ArgoCD rolls it out.
-  tag: "sha-8cd5906fdc2f4f469ad2e6527b655af7351b03a5"
+  tag: "sha-8cc979b6387b2654dc48a086da7fce802907866a"
 
 env:
   # The Rails cache. stacks-stage uses db 0, purl-fetcher-stage 2 and requests 5.
